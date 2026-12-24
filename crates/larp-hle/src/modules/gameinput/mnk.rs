@@ -12,7 +12,7 @@
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering::Acquire, Ordering::Relaxed, Ordering::Release};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicI32, AtomicU32, AtomicU64, Ordering::Acquire, Ordering::Relaxed, Ordering::Release};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -321,6 +321,60 @@ pub(crate) fn force_on_foot_mode() -> bool {
 
 pub(crate) fn user_unlocked() -> bool {
     USER_UNLOCKED.load(Relaxed)
+}
+
+/// The wheel over the open settings menu, in Windows' units (120 a notch).
+static MENU_WHEEL: AtomicI32 = AtomicI32::new(0);
+
+pub(crate) fn clear_menu_wheel() {
+    MENU_WHEEL.store(0, Relaxed);
+}
+
+/// One notch of the wheel over the settings menu, if it turned one: whether up.
+pub(crate) fn take_menu_wheel() -> Option<bool> {
+    let turned = MENU_WHEEL.load(Relaxed);
+    if turned.abs() < 120 {
+        return None;
+    }
+    MENU_WHEEL.fetch_sub(120 * turned.signum(), Relaxed);
+    Some(turned > 0)
+}
+
+/// Has the window look at its cursor again, once the menu opens or closes: the title hides it,
+/// and Windows asks for it only when it moves.
+pub(super) fn refresh_menu_cursor() {
+    // SAFETY: only posts to our own foreground window.
+    unsafe {
+        let hwnd = wm::GetForegroundWindow();
+        let mut pid = 0;
+        wm::GetWindowThreadProcessId(hwnd, &mut pid);
+        if !hwnd.is_null() && pid == std::process::id() {
+            wm::PostMessageW(hwnd, wm::WM_SETCURSOR, hwnd as usize, wm::HTCLIENT as isize);
+        }
+    }
+}
+
+/// The settings menu's cursor and wheel, whether or not mouse and keyboard play is on.
+fn menu_message(message: u32, wparam: usize, lparam: isize) -> Option<isize> {
+    /// The arrow is the menu's, to be taken away again after it.
+    static ARROW: AtomicBool = AtomicBool::new(false);
+    let cursor = message == wm::WM_SETCURSOR && (lparam & 0xFFFF) as u32 == wm::HTCLIENT;
+    if menu_open() {
+        if cursor {
+            ARROW.store(true, Relaxed);
+            // SAFETY: plain Win32 calls on the window's thread; a system cursor.
+            unsafe { wm::SetCursor(wm::LoadCursorW(std::ptr::null_mut(), wm::IDC_ARROW)) };
+            return Some(1);
+        }
+        if message == wm::WM_MOUSEWHEEL {
+            MENU_WHEEL.fetch_add(i32::from((wparam >> 16) as u16 as i16), Relaxed);
+            return Some(0);
+        }
+    } else if cursor && ARROW.swap(false, Relaxed) && !enabled() {
+        // SAFETY: a plain Win32 call on the window's thread.
+        unsafe { wm::SetCursor(std::ptr::null_mut()) };
+    }
+    None
 }
 
 pub(crate) fn menu_open() -> bool {
@@ -2964,6 +3018,9 @@ pub(crate) fn window_message(hwnd: *mut std::ffi::c_void, message: u32, wparam: 
         }
         PAD_CURSOR_HIDDEN.store(false, Relaxed);
     }
+    if let Some(handled) = menu_message(message, wparam, lparam) {
+        return Some(handled);
+    }
     if !enabled() {
         return None;
     }
@@ -3060,6 +3117,15 @@ pub(crate) fn window_message(hwnd: *mut std::ffi::c_void, message: u32, wparam: 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_menu_wheel_gives_whole_notches() {
+        clear_menu_wheel();
+        for (turn, taken) in [(60, None), (60, Some(true)), (0, None), (-240, Some(false)), (0, Some(false)), (0, None)] {
+            MENU_WHEEL.fetch_add(turn, Relaxed);
+            assert_eq!(take_menu_wheel(), taken);
+        }
+    }
 
     #[test]
     fn old_single_key_lists_keep_the_rest_of_the_map_active() {

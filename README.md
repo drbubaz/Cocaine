@@ -4,7 +4,7 @@
 
 **GTA VI auf dem PC spielen, abgestimmt auf RTX-Laptops mit 8 GB VRAM**
 
-![Version](https://img.shields.io/badge/Version-2.0.1-b794ff?style=flat-square)
+![Version](https://img.shields.io/badge/Version-2.0.2-b794ff?style=flat-square)
 ![Plattform](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-5b3fa0?style=flat-square)
 ![Grafik](https://img.shields.io/badge/NVIDIA-RTX-5eead4?style=flat-square)
 ![Lizenz](https://img.shields.io/badge/Lizenz-GPL--3.0-33235c?style=flat-square)
@@ -54,7 +54,7 @@ Cocaine besteht aus einem Launcher und einer Kompatibilitätsschicht. Sie führt
 ## Installation
 
 > [!NOTE]
-> Version 2.0.1 ist noch in Erprobung. Eine fertige Download-Version gibt es hier noch nicht, bis dahin gilt [Selbst bauen](#selbst-bauen).
+> Version 2.0.2 ist noch in Erprobung. `cocaine-win64.zip` unter [Releases](https://github.com/drbubaz/Cocaine/releases/latest) ist das Paket für den Update-Knopf im Launcher. NVIDIA- und Microsoft-Dateien sind aus Lizenzgründen nicht enthalten. Bei einer Neuinstallation lädt sie der Launcher unter **Runtimes** von den Herstellern.
 
 1. Entpacke den Ordner `Cocaine-2` an einen eigenen Ort, zum Beispiel auf den Desktop. Nicht in den Spielordner und nicht in ein älteres Cocaine.
 2. Starte `cocaine-launcher.exe`. Die Datei ist nicht signiert, Windows SmartScreen kann deshalb warnen.
@@ -81,9 +81,21 @@ Auf einer RTX-Laptop-Karte mit 8 GB wird **Laptop 2K** beim ersten Start automat
 | Taste | Funktion |
 |---|---|
 | `F9` | Leistungsanzeige |
-| `F10` | Menü |
+| `F10` oder `View` + `Menu` am Controller | Menü öffnen und schließen |
 | `F11` | Hinweis schließen |
 | `Alt` + `Enter` | Fenster oder randlos |
+
+**Im F10-Menü**
+
+| | Controller | Tastatur | Maus |
+|---|---|---|---|
+| Zeile wählen | Steuerkreuz oder linker Stick | Pfeil hoch, runter | darüberfahren oder Mausrad |
+| Wert ändern | links, rechts | Pfeil links, rechts | Klick, Rechtsklick zurück |
+| Seite wechseln | `LB`, `RB` | `Tab`, `Bild auf`, `Bild ab` | Klick auf den Reiter |
+| Bearbeiten, übernehmen | `A` | `Enter` | |
+| Zurück, schließen | `B` | `Esc` | |
+
+`View` ist die Taste mit den zwei Fenstern, `Menu` die mit den drei Strichen.
 
 ## Hilfe bei Problemen
 

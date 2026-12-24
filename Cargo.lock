@@ -219,7 +219,7 @@ checksum = "a6cb138bb79a146c1bd460005623e142ef0181e3d0219cb493e02f7d08a35695"
 
 [[package]]
 name = "larp"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "anyhow",
  "blake3",
@@ -243,7 +243,7 @@ dependencies = [
 
 [[package]]
 name = "larp-core"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "anyhow",
  "thiserror",
@@ -253,21 +253,21 @@ dependencies = [
 
 [[package]]
 name = "larp-deflate"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "cc",
 ]
 
 [[package]]
 name = "larp-formats"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "fast-bcpack",
 ]
 
 [[package]]
 name = "larp-game"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "larp-core",
  "larp-formats",
@@ -281,7 +281,7 @@ dependencies = [
 
 [[package]]
 name = "larp-gpu"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "anyhow",
  "blake3",
@@ -299,7 +299,7 @@ dependencies = [
 
 [[package]]
 name = "larp-hle"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "blake3",
  "larp-core",
@@ -320,7 +320,7 @@ dependencies = [
 
 [[package]]
 name = "larp-loader"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "anyhow",
  "blake3",
@@ -335,18 +335,18 @@ dependencies = [
 
 [[package]]
 name = "larp-modman"
-version = "2.0.1"
+version = "2.0.2"
 
 [[package]]
 name = "larp-opus"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "cc",
 ]
 
 [[package]]
 name = "larp-pe"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "object",
  "thiserror",
@@ -354,7 +354,7 @@ dependencies = [
 
 [[package]]
 name = "larp-pipeline"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "anyhow",
  "blake3",
@@ -365,7 +365,7 @@ dependencies = [
 
 [[package]]
 name = "larp-recomp"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "blake3",
  "tracing",
@@ -374,7 +374,7 @@ dependencies = [
 
 [[package]]
 name = "larp-shader"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "blake3",
  "larp-tracy",
@@ -386,7 +386,7 @@ dependencies = [
 
 [[package]]
 name = "larp-tracy"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "tracy-client",
  "tracy-client-sys",
@@ -395,7 +395,7 @@ dependencies = [
 
 [[package]]
 name = "larp-ultrawide"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "miniz_oxide",
 ]

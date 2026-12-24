@@ -540,11 +540,11 @@ fn parse_hints(raw: &str) -> Vec<HintItem> {
         ];
     }
     vec![
-        HintItem { key: "Arrows / D-Pad".into(), action: "Navigate".into() },
-        HintItem { key: "L/R / LB·RB".into(), action: "Tab".into() },
-        HintItem { key: "Enter / A".into(), action: "Toggle / Edit".into() },
+        HintItem { key: "Up/Down".into(), action: "Select".into() },
+        HintItem { key: "Left/Right".into(), action: "Change".into() },
+        HintItem { key: "LB·RB / Tab".into(), action: "Page".into() },
+        HintItem { key: "Enter / A".into(), action: "Edit".into() },
         HintItem { key: "Esc / B".into(), action: "Close".into() },
-        HintItem { key: "F10".into(), action: "Hide".into() },
     ]
 }
 
@@ -3086,11 +3086,11 @@ impl CocaineMenuState {
             ]
         } else {
             vec![
-                HintItem { key: "Arrows / D-Pad".into(), action: "Navigate".into() },
-                HintItem { key: "L/R / LB·RB".into(), action: "Tab".into() },
-                HintItem { key: "Enter / A".into(), action: "Toggle / Edit".into() },
+                HintItem { key: "Up/Down".into(), action: "Select".into() },
+                HintItem { key: "Left/Right".into(), action: "Change".into() },
+                HintItem { key: "LB·RB / Tab".into(), action: "Page".into() },
+                HintItem { key: "Enter / A".into(), action: "Edit".into() },
                 HintItem { key: "Esc / B".into(), action: "Close".into() },
-                HintItem { key: "F10".into(), action: "Hide".into() },
             ]
         };
 
@@ -3368,7 +3368,7 @@ mod tests {
                     Band::Plain,
                     vec![span(
                         1,
-                        "Up/Down move   Left/Right page   A/Enter change   B/Esc close   F10 hide",
+                        "Up/Down move  Left/Right change  LB/RB/Tab page  A/Enter edit  B/Esc close",
                         Tone::Dim,
                     )],
                 ),

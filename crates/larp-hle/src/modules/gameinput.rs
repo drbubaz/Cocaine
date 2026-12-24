@@ -698,9 +698,10 @@ const CHORD_US: u64 = 80_000;
 const VIEW_TAP_US: u64 = 34_000;
 
 // Coordinator: add LARP_OVERLAY_PAD_CHORD, LARP_CONTROLLER_LED and LARP_XBOX_LED to pipeline/manifest.rs RUNTIME_ONLY.
-/// Only LARP_OVERLAY_PAD_CHORD=1 allows the poller to defer View or claim Start.
+/// View and Menu together open the settings menu, as in Cocaine 1: a player with only a pad has no
+/// F10. LARP_OVERLAY_PAD_CHORD=0 leaves both buttons to the title.
 fn pad_chord_enabled(value: Option<&str>) -> bool {
-    value.is_some_and(|v| v.trim() == "1")
+    !value.is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"))
 }
 
 /// One connection on the poll thread. Never form a chord across controllers
@@ -789,9 +790,11 @@ impl MenuChords {
 
 #[test]
 fn pad_chord_is_optional_and_only_claims_the_chord_buttons() {
-    assert!(!pad_chord_enabled(None));
-    assert!(pad_chord_enabled(Some("1")));
-    for off in ["0", " OFF ", "no", "false", "", "true", "on", "2", "01"] {
+    assert!(pad_chord_enabled(None));
+    for on in ["1", "", "true", "on"] {
+        assert!(pad_chord_enabled(Some(on)));
+    }
+    for off in ["0", " OFF ", "no", "false"] {
         assert!(!pad_chord_enabled(Some(off)));
     }
     let mut chord = PadChord::default();
@@ -884,8 +887,16 @@ fn menu_held(pad: &PadState, keys: &[KeyState], back: u32, chord: bool) -> u32 {
         .filter(|(vk, _)| keys.iter().any(|k| k.virtual_key == *vk))
         .fold(0, |all, (_, action)| all | action);
     held |= BUTTONS.iter().filter(|(bit, _)| pad.buttons & bit != 0).fold(0, |all, (_, action)| all | action);
-    // The left stick as a d-pad.
-    for (on, action) in [(pad.left_y > 0.5, menu::UP), (pad.left_y < -0.5, menu::DOWN), (pad.left_x < -0.5, menu::LEFT), (pad.left_x > 0.5, menu::RIGHT)] {
+    // The left stick as a d-pad, one direction at a time: moving down the list a little askew must not
+    // change values.
+    let (x, y) = (pad.left_x, pad.left_y);
+    let upright = y.abs() >= x.abs();
+    for (on, action) in [
+        (upright && y > 0.5, menu::UP),
+        (upright && y < -0.5, menu::DOWN),
+        (!upright && x < -0.5, menu::LEFT),
+        (!upright && x > 0.5, menu::RIGHT),
+    ] {
         if on {
             held |= action;
         }
@@ -1062,6 +1073,17 @@ pub(crate) fn back_sample(
 }
 
 #[test]
+fn a_stick_held_askew_gives_the_menu_one_direction() {
+    use crate::settings as menu;
+    let held = |left_x, left_y| menu_held(&PadState { left_x, left_y, ..Default::default() }, &[], 0, false);
+    assert_eq!(held(0.6, -0.7), menu::DOWN);
+    assert_eq!(held(0.6, 0.7), menu::UP);
+    assert_eq!(held(-0.8, 0.55), menu::LEFT);
+    assert_eq!(held(0.8, 0.0), menu::RIGHT);
+    assert_eq!(held(0.4, 0.4), 0);
+}
+
+#[test]
 fn menu_back_sources_remain_distinct() {
     use crate::settings as menu;
     let esc = [KeyState { virtual_key: 0x1B, ..KeyState::default() }];
@@ -1099,7 +1121,9 @@ fn menu_input(
     let (taken, closing) = crate::settings::input_with_pad_ids(held, anything, &raw_vks, back.ids);
     filter_menu_input(&mut pad, &mut keys, back.held, closing);
     mnk::CLOSING_INPUTS.store(closing, Ordering::Release);
-    mnk::MENU_OPEN.store(taken, Ordering::Release);
+    if mnk::MENU_OPEN.swap(taken, Ordering::AcqRel) != taken {
+        mnk::refresh_menu_cursor();
+    }
     mnk::update_pad_cursor(pad.pressed(), !raw_vks.is_empty());
     let holding = larp_gpu::pipeline::holding_input();
     larp_gpu::framewarp::set_menu_locked(taken || holding);

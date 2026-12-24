@@ -9,7 +9,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging as wm;
 use super::{
     BACK, Band, CONFIRM, DOWN, LABEL_AT, LEFT, RIGHT, Row, State, Tone, UP, VALUE_AT, WHEN_AT,
 };
-use super::{change, mnk, overlay, pick, span};
+use super::{change, overlay, pick, span};
 use crate::settings::{Opt, RUN_OUTPUT, ours};
 
 const START: u16 = VALUE_AT;
@@ -133,9 +133,6 @@ pub(super) fn mouse(s: &mut State) -> bool {
     let Some(slider) = &mut s.menu.slider else {
         return false;
     };
-    if !mnk::enabled() {
-        return false;
-    }
     // SAFETY: read the held bit of the left button, never the press latch.
     let down = unsafe { GetAsyncKeyState(i32::from(VK_LBUTTON)) } < 0;
     let held = std::mem::replace(&mut slider.held, down);

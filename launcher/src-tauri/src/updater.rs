@@ -22,8 +22,8 @@ use crate::{config::Config, process};
 
 pub const REPO: &str = match option_env!("COCAINE_UPDATE_REPO") {
     Some(r) => r,
-    // No release repository yet: the upstream one must not replace this build.
-    None => "",
+    // Cocaine's own releases. The upstream project's must never replace this build.
+    None => "drbubaz/Cocaine",
 };
 
 /// Where releases are published when `COCAINE_UPDATE_REPO` is configured at build time.
@@ -284,7 +284,7 @@ pub fn check() -> Result<UpdateInfo> {
             latest_version: CURRENT_VERSION.to_owned(),
             update_available: false,
             release_name: format!("Cocaine v{CURRENT_VERSION}"),
-            release_url: "https://github.com/skuza-oss/vodka".to_owned(),
+            release_url: String::new(),
             notes: "Standalone Cocaine community build (auto-update repository not configured).".to_owned(),
             asset_url: None,
             asset_size: None,
@@ -384,6 +384,10 @@ fn check_response(
                     anyhow!("{name} API returned HTTP {status}. Release fallback failed: {e:#}")
                 });
         }
+        ensure!(
+            status != StatusCode::NOT_FOUND,
+            "No Cocaine release has been published on GitHub yet."
+        );
         bail!("{name} returned HTTP {status}");
     }
     let body = response
@@ -963,7 +967,12 @@ pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path) -> Res
     }
 
     let current_exe = std::env::current_exe().context("Locating current launcher executable")?;
-    let install_dir = if !core_exe.as_os_str().is_empty() {
+    let own_dir = current_exe.parent().context("Could not determine Cocaine install directory")?;
+    let install_dir = if own_dir.join("cocaine.exe").is_file() {
+        // The package this launcher belongs to. A path set to another copy, such as Cocaine 1,
+        // must not have that copy replaced.
+        own_dir.to_owned()
+    } else if !core_exe.as_os_str().is_empty() {
         core_exe
             .parent()
             .map(Path::to_owned)
@@ -1054,6 +1063,39 @@ mod tests {
         assert!(allowed_release_entry("shader-replace/other/0123456789abcdef.compute.dxil").is_none());
         assert!(allowed_release_entry("shader-replace/raw/x/0123456789abcdef.compute.dxil").is_none());
     }
+    #[test]
+    fn updates_come_from_cocaines_own_releases() {
+        assert_eq!(REPO, "drbubaz/Cocaine");
+        let missing: Response = http::Response::builder().status(404).body("").unwrap().into();
+        let error = check_response(Source::GitHub, missing, || panic!("no fallback")).unwrap_err();
+        assert!(error.to_string().contains("No Cocaine release"), "{error:#}");
+    }
+
+    #[test]
+    fn an_update_package_leaves_runtimes_saves_and_settings_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let kept = ["dlss/nvngx_dlss.dll", "D3D12/D3D12Core.dll", "SDL3.dll", "cocaine-portable.txt",
+            "data/save.bin", "mods/worldsmit.dll", "launcher-config.json"];
+        for name in kept {
+            let path = dir.path().join(name);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, b"mine").unwrap();
+        }
+        let mut file = tempfile::tempfile().unwrap();
+        let mut zip = zip::ZipWriter::new(&mut file);
+        for name in kept.iter().chain(&["cocaine.exe", "cocaine-launcher.exe"]) {
+            zip.start_file(*name, SimpleFileOptions::default()).unwrap();
+            zip.write_all(b"new").unwrap();
+        }
+        zip.finish().unwrap();
+        let (launcher, core) = apply_archive(file, dir.path()).unwrap();
+        assert!(core && launcher.as_deref() == Some(b"new"));
+        assert_eq!(fs::read(dir.path().join("cocaine.exe")).unwrap(), b"new");
+        for name in kept {
+            assert_eq!(fs::read(dir.path().join(name)).unwrap(), b"mine", "{name}");
+        }
+    }
+
     #[test]
     fn latest_redirect_extracts_the_original_version_segment() {
         for (suffix, tag) in [

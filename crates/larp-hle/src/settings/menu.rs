@@ -229,6 +229,8 @@ pub(super) struct Menu {
     limiter_seen: u64,
     /// Left and right mouse buttons at the last poll (clicks on rows and tabs).
     mouse_held: [bool; 2],
+    /// Where the cursor was at the last poll: a row is selected as it moves over it.
+    mouse_at: Option<[f32; 2]>,
 }
 
 impl Default for Menu {
@@ -255,6 +257,7 @@ impl Default for Menu {
             note: None,
             limiter_seen: 0,
             mouse_held: [false; 2],
+            mouse_at: None,
         }
     }
 }
@@ -799,6 +802,8 @@ fn poll(s: &mut State, held: u32, anything: bool, raw_vks: &[u8]) -> bool {
         } else {
             s.menu.open = true;
             s.menu.swallow = None;
+            s.menu.mouse_at = None;
+            mnk::clear_menu_wheel();
             show(s);
         }
         return true;
@@ -881,6 +886,9 @@ fn poll(s: &mut State, held: u32, anything: bool, raw_vks: &[u8]) -> bool {
     }
     let now = Instant::now();
     let mut act = pressed;
+    if act == 0 {
+        act = mnk::take_menu_wheel().map_or(0, |up| if up { UP } else { DOWN });
+    }
     match s.menu.repeat {
         _ if pressed & DIRECTIONS != 0 => {
             let d = pressed & DIRECTIONS;
@@ -888,7 +896,11 @@ fn poll(s: &mut State, held: u32, anything: bool, raw_vks: &[u8]) -> bool {
         }
         Some((d, _)) if held & d == 0 => s.menu.repeat = None,
         Some((d, at)) if now >= at => {
-            act |= d;
+            // Held left or right runs through the values only while one is being chosen: outside
+            // of that each step is applied and saved.
+            if d & (UP | DOWN) != 0 || s.menu.edit.is_some() {
+                act |= d;
+            }
             s.menu.repeat = Some((d, now + REPEAT_EVERY));
         }
         _ => {}
@@ -1117,9 +1129,15 @@ fn act_on_controls(s: &mut State, act: u32) {
         s.menu.cursor[CONTROLS_PAGE] = (at + list.len() - 1) % list.len();
     } else if act & DOWN != 0 {
         s.menu.cursor[CONTROLS_PAGE] = (at + 1) % list.len();
-    } else if act & (LEFT | PREV_PAGE) != 0 {
+    } else if act & (LEFT | RIGHT) != 0 {
+        // A key to bind and the reset to defaults have no values: only A or Enter starts them.
+        if !matches!(row, ControlRow::Bind(_) | ControlRow::ResetDefaults) {
+            step_selected(s, act & (LEFT | RIGHT));
+        }
+        return;
+    } else if act & PREV_PAGE != 0 {
         s.menu.page = (s.menu.page + PAGE_COUNT - 1) % PAGE_COUNT;
-    } else if act & (RIGHT | NEXT_PAGE) != 0 {
+    } else if act & NEXT_PAGE != 0 {
         s.menu.page = (s.menu.page + 1) % PAGE_COUNT;
     } else if act & CONFIRM != 0 {
         if !matches!(row, ControlRow::Pad(_)) && !mnk::enabled() {
@@ -1154,6 +1172,23 @@ fn act_on_controls(s: &mut State, act: u32) {
         *top = at;
     } else if at >= *top + VISIBLE {
         *top = at + 1 - VISIBLE;
+    }
+}
+
+/// Left or right on the selected row changes its value at once, as Enter, an arrow and Enter do. A
+/// setting whose change rebuilds the picture stays open instead, so that stepping past values does
+/// not rebuild it at each one: A or Enter then applies the one chosen.
+fn step_selected(s: &mut State, direction: u32) {
+    let page = s.menu.page;
+    let rebuilds = page != CONTROLS_PAGE
+        && matches!(on_page(s, page).get(s.menu.cursor[page]), Some(&Entry::Saved(o))
+            if matches!(s.opts[o].menu_when(s.live), When::Reset));
+    act_on(s, CONFIRM);
+    if s.menu.edit.is_some() {
+        act_on(s, direction);
+        if !rebuilds {
+            act_on(s, CONFIRM);
+        }
     }
 }
 
@@ -1214,9 +1249,12 @@ fn act_on(s: &mut State, act: u32) {
         s.menu.cursor[page] = (at + list.len() - 1) % list.len();
     } else if act & DOWN != 0 {
         s.menu.cursor[page] = (at + 1) % list.len();
-    } else if act & (LEFT | PREV_PAGE) != 0 {
+    } else if act & (LEFT | RIGHT) != 0 {
+        step_selected(s, act & (LEFT | RIGHT));
+        return;
+    } else if act & PREV_PAGE != 0 {
         s.menu.page = (page + PAGE_COUNT - 1) % PAGE_COUNT;
-    } else if act & (RIGHT | NEXT_PAGE) != 0 {
+    } else if act & NEXT_PAGE != 0 {
         s.menu.page = (page + 1) % PAGE_COUNT;
     } else if act & CONFIRM != 0 {
         let o = match entry {
@@ -1631,7 +1669,7 @@ fn show_controls(s: &State) {
     } else if s.menu.edit.is_some() {
         "Left/Right choose   A/Enter set   B/Esc cancel"
     } else {
-        "Up/Down move  Left/Right tab  Enter edit/rebind  Esc close  F10 hide"
+        "Up/Down move  Left/Right change  LB/RB/Tab page  A/Enter edit  B/Esc close"
     };
     rows.push(row(Band::Plain, vec![span(1, hints, Tone::Dim)]));
     overlay::show(Panel { columns: COLUMNS, rows });
@@ -1924,7 +1962,7 @@ fn show(s: &mut State) {
     } else if s.menu.edit.is_some() {
         "Left/Right choose   A/Enter set   B/Esc cancel"
     } else {
-        "Up/Down move   Left/Right page   A/Enter change   B/Esc close   F10 hide"
+        "Up/Down move  Left/Right change  LB/RB/Tab page  A/Enter edit  B/Esc close"
     };
     rows.push(row(Band::Plain, vec![span(1, hints, Tone::Dim)]));
     overlay::show(Panel {
@@ -2296,8 +2334,7 @@ mod tests {
         let positions = (s.menu.cursor, s.menu.top);
         for (action, order) in [
             (PREV_PAGE, [3, 2, 1, 0]),
-            (RIGHT, [1, 2, 3, 0]),
-            (LEFT, [3, 2, 1, 0]),
+            (NEXT_PAGE, [1, 2, 3, 0]),
         ] {
             for page in order {
                 act_on(&mut s, action);
@@ -2305,6 +2342,56 @@ mod tests {
                 assert_eq!((s.menu.cursor, s.menu.top), positions);
             }
         }
+    }
+
+    #[test]
+    fn left_and_right_change_the_selected_value_without_leaving_the_page() {
+        let path = std::env::temp_dir().join(format!("larp-step-menu-{}.ini", std::process::id()));
+        let mut s = menu_with_options();
+        s.path = path.clone();
+        s.menu.page = PICTURE_PAGE;
+        let list = on_page(&s, PICTURE_PAGE);
+        let (at, o) = list
+            .iter()
+            .enumerate()
+            .find_map(|(at, e)| match e {
+                Entry::Saved(o) if s.opts[*o].def.target == Target::PanelOpacity => Some((at, *o)),
+                _ => None,
+            })
+            .unwrap();
+        s.menu.cursor[PICTURE_PAGE] = at;
+        let before = s.opts[o].wanted;
+        act_on(&mut s, RIGHT);
+        assert_eq!((s.menu.page, s.menu.edit), (PICTURE_PAGE, None));
+        assert_ne!(s.opts[o].wanted, before);
+        act_on(&mut s, LEFT);
+        assert_eq!(s.opts[o].wanted, before);
+
+        // One that rebuilds the picture waits for A or Enter.
+        s.live = true;
+        let rebuilt = (0..PAGE_COUNT).find_map(|page| {
+            on_page(&s, page).iter().enumerate().find_map(|(at, e)| match e {
+                Entry::Saved(o) if matches!(s.opts[*o].menu_when(true), When::Reset) => Some((page, at, *o)),
+                _ => None,
+            })
+        });
+        let (page, at, o) = rebuilt.expect("a setting that resets the frame");
+        s.menu.page = page;
+        s.menu.cursor[page] = at;
+        let before = s.opts[o].wanted;
+        act_on(&mut s, RIGHT);
+        assert!(s.menu.edit.is_some());
+        assert_eq!(s.opts[o].wanted, before);
+        act_on(&mut s, BACK);
+        assert!(s.menu.edit.is_none() && s.menu.open);
+
+        // A key to bind does not start listening from an arrow.
+        s.menu.page = CONTROLS_PAGE;
+        s.menu.cursor[CONTROLS_PAGE] =
+            control_rows().iter().position(|r| matches!(r, ControlRow::Bind(_))).unwrap();
+        act_on(&mut s, RIGHT);
+        assert!(s.menu.rebind.is_none() && s.menu.page == CONTROLS_PAGE);
+        let _ = std::fs::remove_file(path);
     }
 
     #[test]
