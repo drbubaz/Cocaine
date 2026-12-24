@@ -6,6 +6,7 @@ mod config;
 mod cpu_profile;
 mod discord_rpc;
 mod game_state;
+mod gamefiles;
 mod hardware;
 mod migrate;
 mod mods;
@@ -363,10 +364,12 @@ fn apply_laptop_preset(state: State<'_, Launcher>, data_dir: PathBuf, fps: bool)
 }
 
 /// Community links the launcher may open. Only these fixed URLs are accepted.
+const RELEASES_URL: &str = "https://github.com/Bddha0/Cocaine/releases";
 const COMMUNITY_LINKS: &[(&str, &str)] = &[
     ("upstream-github", "https://github.com/skuza-oss/vodka"),
     ("cocaine-github", "https://github.com/recompdev/tequila"),
     ("larpcity-releases", "https://github.com/larpcity/larp/releases"),
+    ("cocaine-releases", RELEASES_URL),
     ("nvidia-driver", "https://www.nvidia.com/en-us/geforce/drivers/"),
     ("discord-dev", "https://discord.com/developers/applications"),
 ];
@@ -474,6 +477,46 @@ async fn import_external_save(state: State<'_, Launcher>, source: PathBuf, data_
 #[tauri::command]
 async fn list_save_backups(state: State<'_, Launcher>, data_dir: PathBuf) -> Reply<Vec<saves::Backup>> {
     save_operation(state, SaveAccess::Inspect, move |_| saves::list_save_backups(&data_dir)).await
+}
+
+#[tauri::command]
+async fn backup_saves(state: State<'_, Launcher>, data_dir: PathBuf, auto: bool) -> Reply<Option<saves::Backup>> {
+    save_operation(state, SaveAccess::Replace, move |_| saves::backup_saves(&data_dir, auto)).await
+}
+
+#[tauri::command]
+async fn game_files(state: State<'_, Launcher>, config: Config) -> Reply<gamefiles::Overview> {
+    let base = state.base.clone();
+    async_runtime::spawn_blocking(move || gamefiles::overview(&base, &config))
+        .await
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+async fn find_game() -> Reply<Vec<PathBuf>> {
+    async_runtime::spawn_blocking(gamefiles::find_game).await.map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn open_folder(state: State<'_, Launcher>, config: Config, id: String) -> Reply<()> {
+    reply(gamefiles::open(&state.base, &config, &id))
+}
+
+#[tauri::command]
+async fn clear_shader_cache(state: State<'_, Launcher>, cache_dir: PathBuf) -> Reply<u64> {
+    let state = state.inner().clone();
+    async_runtime::spawn_blocking(move || {
+        reply((|| {
+            let _operation = state
+                .operations
+                .try_lock()
+                .map_err(|_| anyhow::anyhow!("Another launcher operation is in progress"))?;
+            ensure!(!state.runner.busy(), "Stop Cocaine before clearing the shader cache");
+            gamefiles::clear_cache(&cache_dir)
+        })())
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -727,6 +770,11 @@ fn main() {
             import_external_save,
             list_save_backups,
             restore_save_backup,
+            backup_saves,
+            game_files,
+            find_game,
+            open_folder,
+            clear_shader_cache,
             open_saves_folder,
             inspect_vodka_profile,
             import_from_vodka,

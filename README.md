@@ -30,12 +30,14 @@ Cocaine besteht aus einem Launcher und einer Kompatibilitätsschicht. Sie führt
 | **Bild** | DLSS, Frame Generation, NVIDIA Reflex, HDR10, Raytracing-Optionen |
 | **Im Spiel** | F9 zeigt FPS, Frametime und VRAM. F10 öffnet das Menü |
 | **PC-Einrichtung** | Prüft Treiber, Auslagerungsdatei und GPU-Auswahl und behebt Häufiges per Klick |
+| **Spieldateien** | Spielordner, Sicherungen der Spielstände und Speicherplatz in einem eigenen Reiter |
 | **Umzug** | Kopiert Spielstände und Einstellungen aus einem früheren Cocaine, das Original bleibt unverändert |
 | **Mods** | Einzeln ein- und ausschalten, ohne den Spielordner zu verändern |
 | **Eingabe** | Tastatur und Maus frei belegbar, Xbox- und DualSense-Controller |
 | **Sprachen** | Deutsch, Englisch und weitere |
 
 <p align="center">
+  <img src="docs/images/launcher-spieldateien.jpg" alt="Reiter Spieldateien mit Spielständen und Sicherungen" width="49%">
   <img src="docs/images/launcher-einstellungen.jpg" alt="Einstellungen" width="49%">
   <img src="docs/images/launcher-runtimes.jpg" alt="Geprüfte Laufzeitdateien" width="49%">
 </p>
@@ -58,14 +60,14 @@ Cocaine besteht aus einem Launcher und einer Kompatibilitätsschicht. Sie führt
 
 1. Entpacke den Ordner `Cocaine-2` an einen eigenen Ort, zum Beispiel auf den Desktop. Nicht in den Spielordner und nicht in ein älteres Cocaine.
 2. Starte `cocaine-launcher.exe`. Die Datei ist nicht signiert, Windows SmartScreen kann deshalb warnen.
-3. Wähle unter **Einstellungen → Spiel & Pfade** deinen Spielordner.
-4. Optional: Übernimm unter **PC-Einrichtung** deine Spielstände aus Cocaine 1.
+3. Wähle unter **Spieldateien** deinen Spielordner oder lass ihn automatisch suchen.
+4. Optional: Übernimm unter **Spieldateien → Spielstände** deinen neuesten Stand aus VODKA oder Cocaine 1. Mods und Einstellungen kommen unter **PC-Einrichtung** mit.
 5. Setze auf **Spielen** das Profil **Laptop 2K**.
 6. Klicke auf **Shader vorbereiten** und danach auf **Spielen**. Der erste Start dauert länger.
 
 ### Aktualisieren
 
-Klicke im Launcher oben rechts auf die Versionsnummer. Liegt unter [Releases](https://github.com/Bddha0/Cocaine/releases) eine neuere Version, erscheint **Aktualisieren und neu starten**. Der Launcher prüft das Paket per SHA-256. Spielstände, Mods, Einstellungen und Runtimes bleiben erhalten.
+Klicke im Launcher oben rechts auf die Versionsnummer. Die Startseite zeigt den Stand ebenfalls an. Liegt unter [Releases](https://github.com/Bddha0/Cocaine/releases) eine neuere Version, erscheint **Aktualisieren und neu starten**. Der Launcher prüft das Paket per SHA-256. Spielstände, Mods, Einstellungen und Runtimes bleiben erhalten.
 
 Bis Version 2.0.2 musst du einmal von Hand aktualisieren.
 

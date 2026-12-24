@@ -1,5 +1,5 @@
 export type Values = Record<string, string>
-export type Tab = 'Play' | 'Setup' | 'Settings' | 'Runtimes' | 'Mods' | 'Console'
+export type Tab = 'Play' | 'Setup' | 'Files' | 'Settings' | 'Runtimes' | 'Mods' | 'Console'
 
 /** A .dll or .asi in the mods folder, as `src-tauri/src/mods.rs` sends it. */
 export interface ModRow {
@@ -265,6 +265,33 @@ export interface SetupCheck {
   reboot: boolean
 }
 
+export type FilesTab = 'overview' | 'saves' | 'storage' | 'options'
+
+/** One folder of the Game Files page, as `src-tauri/src/gamefiles.rs` sends it. */
+export interface GameFolder {
+  id: 'cache' | 'data' | 'mods' | 'logs'
+  path: string
+  exists: boolean
+  files: number
+  bytes: number
+}
+
+export interface GameFiles {
+  gameFound: boolean
+  gameVersion: string | null
+  gameDriveFree: number | null
+  saves: Omit<SaveBackup, 'name'> | null
+  folders: GameFolder[]
+}
+
+export interface SaveBackup {
+  name: string
+  storySlots: number
+  totalFiles: number
+  totalBytes: number
+  newestUnix: number
+}
+
 export interface SaveSource {
   dataDir: string
   label: string
@@ -289,6 +316,7 @@ export interface VodkaProfilePreview {
   saveSlots: number
   saveFiles: number
   saveBytes: number
+  saveNewestUnix: number
   modNames: string[]
   modDirs: string[]
   hasSettingsIni: boolean

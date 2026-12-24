@@ -58,6 +58,9 @@ import type {
   Bootstrap as BaseBootstrap,
   Config as BaseConfig,
   Definition,
+  FilesTab,
+  GameFiles,
+  GameFolder,
   DiscordRpcConfig,
   DiscordRpcStatus,
   Hardware,
@@ -74,6 +77,7 @@ import type {
   ProcessStatus,
   PromptStyle,
   RuntimeProgress,
+  SaveBackup,
   SaveSource,
   SetupCheck,
   SettingsTab,
@@ -94,6 +98,7 @@ import './style.css'
 import './shell.css'
 import './cocaine-ui.css'
 import './cocaine.css'
+import './modern.css'
 
 type Config = Omit<BaseConfig, 'launch'> & { launch: LaunchOptions }
 type Bootstrap = Omit<BaseBootstrap, 'config' | 'defaultLaunch'> & { config: Config; defaultLaunch: LaunchOptions }
@@ -102,6 +107,7 @@ type VodkaImportReport = Omit<BaseImportReport, 'config'> & { config: Config }
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'Play', label: 'Play', icon: icons.play },
   { id: 'Setup', label: 'PC Setup', icon: icons.setup },
+  { id: 'Files', label: 'Game Files', icon: icons.folder },
   { id: 'Settings', label: 'Settings', icon: icons.settings },
   { id: 'Runtimes', label: 'Runtimes', icon: icons.runtimes },
   { id: 'Mods', label: 'Mods', icon: icons.mods },
@@ -158,6 +164,10 @@ let updateChecking = false
 let updateInstalling = false
 let updateProgress: UpdateProgress | undefined
 let updateDismissed = false
+let updateError = ''
+let updateCheckedAt: number | undefined
+/** Opened from the button in the header, on any page. */
+let updateOpen = false
 let packages: Package[] = []
 let runtimesChecked = false
 let runtimeRequest = 0
@@ -587,7 +597,7 @@ function flushSettingWrites(flashLabel?: string): Promise<boolean> {
   pendingSettingWrites = {}
 
   if (!config.paths.dataDir) {
-    setNotice('Configure Data Directory in Settings → Game & Paths to save settings.ini.', true)
+    setNotice('Configure Data Directory in Game Files → Folders & Options to save settings.ini.', true)
     return Promise.resolve(false)
   }
 
@@ -737,6 +747,7 @@ function ingestLogMetrics(line: LogLine): void {
 
 function getPageTitleHtml(): string {
   if (tab === 'Setup') return 'PC <b>Setup</b>'
+  if (tab === 'Files') return '<b>Game Files</b>'
   if (tab !== 'Play') return esc(tab)
   if (process?.active && process.kind === 'play') return 'Playing'
   if (process?.active && process.kind === 'shaders') return 'Preparing <b>shaders</b>'
@@ -752,6 +763,8 @@ function getTopbarSubtitle(): string {
         : 'Two steps: point Cocaine at the game and at cocaine.exe. Everything else is set up for you.'
     case 'Setup':
       return 'Checks your PC for the usual causes of crashes and low FPS, and fixes them in one click.'
+    case 'Files':
+      return 'Your game, saves and folders in one place.'
     case 'Settings':
       return 'Synced with settings.ini and the launcher config. Changes save automatically and apply the next time the game starts.'
     case 'Runtimes': {
@@ -2490,9 +2503,17 @@ function drawSettingsTabContent(): void {
       ${renderAppearanceSection()}
       ${renderDiscordRpcSection()}
       <div class="adv-section">
-        <h3 class="adv-section-title">Paths &amp; Driver Profile</h3>
+        <h3 class="adv-section-title">Folders &amp; Driver Profile</h3>
         <div class="flat-rows">
-          ${gameTabPathKeys.map(renderPathSettingRow).join('')}
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-label-row"><span class="setting-label">Folders &amp; Paths</span></div>
+              <p class="setting-desc">Game folder, saves, shader cache and bindings have their own page now.</p>
+            </div>
+            <div class="setting-control-cell">
+              <button type="button" class="btn sm" data-files-tab="options">${icons.folder}<span>Open Game Files</span></button>
+            </div>
+          </div>
           <div class="setting-row">
             <div class="setting-info">
               <div class="setting-label-row">
@@ -3297,6 +3318,9 @@ function renderPane(): void {
     case 'Setup':
       pane.innerHTML = renderSetup()
       break
+    case 'Files':
+      pane.innerHTML = renderFiles()
+      break
     case 'Settings':
       pane.innerHTML = renderSettings()
       drawSettingsTabContent()
@@ -3379,6 +3403,8 @@ async function refreshReady(): Promise<void> {
   } else if (tab === 'Settings' && (settingsTab === 'game' || settingsTab === 'advanced')) {
     drawSettingsTabContent()
     updateChrome()
+  } else if (tab === 'Files') {
+    renderPane()
   } else {
     updateChrome()
   }
@@ -3445,6 +3471,7 @@ async function changePath(key: keyof Paths | 'mfgUnlocker', value: string): Prom
       if (tab === 'Mods') void refreshMods()
     }
     if (tab === 'Settings') drawSettingsTabContent()
+    if (tab === 'Files') void refreshFiles()
     await refreshReady()
   } catch (error) {
     if (input && (key === 'mfgUnlocker' ? config.launch.mfgUnlocker : config.paths[key]) === previous) {
@@ -3476,10 +3503,16 @@ async function launchProcess(kind: ProcessKind): Promise<void> {
   updateChrome()
   setNotice()
 
+  let backupError = ''
   try {
     await flushSettingWrites()
     await Promise.all([configQueue, settingsQueue])
+    if (kind === 'play' && autoBackupOn()) {
+      // A failed copy is said, but never keeps the game from starting.
+      await invoke('backup_saves', { dataDir: config.paths.dataDir, auto: true }).catch(error => (backupError = String(error)))
+    }
     await invoke<void>('start_process', { config, kind, changes: {} })
+    if (backupError) setNotice(`The saves could not be backed up before the start: ${backupError}`, true)
   } catch (error) {
     telemetry.startedAt = null
     setNotice(error, true)
@@ -4164,7 +4197,7 @@ function renderVodkaMigration(): string {
   const savesMeta = !p
     ? 'Scanning…'
     : savesAvail
-      ? `${p.saveSlots > 0 ? `${p.saveSlots} story slot${p.saveSlots === 1 ? '' : 's'} · ` : ''}${p.saveFiles} file${p.saveFiles === 1 ? '' : 's'} (${formatBytes(p.saveBytes)})`
+      ? `${p.saveSlots > 0 ? `${p.saveSlots} story slot${p.saveSlots === 1 ? '' : 's'} · ` : ''}${p.saveFiles} file${p.saveFiles === 1 ? '' : 's'} (${formatBytes(p.saveBytes)})${p.saveNewestUnix ? ` · Last saved ${savedAt(p.saveNewestUnix)}` : ''}`
       : 'No save files detected'
   const modsMeta = !p
     ? 'Scanning…'
@@ -4318,9 +4351,396 @@ function renderSetup(): string {
     </div>`
 }
 
+/* ============================================================================
+ * GAME FILES VIEW
+ * ============================================================================ */
+
+const FILES_TABS: { id: FilesTab; label: string }[] = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'saves', label: 'Saves' },
+  { id: 'storage', label: 'Storage' },
+  { id: 'options', label: 'Folders & Options' },
+]
+const FOLDER_TEXT: Record<GameFolder['id'], [string, string]> = {
+  cache: ['Shader Cache', 'Built from the game once, so it does not stutter while playing.'],
+  data: ['Saves & Settings', 'Your story saves, their backups and settings.ini.'],
+  mods: ['Mods', 'What the launcher loads with the game.'],
+  logs: ['Logs', 'Helps to find the cause after a crash.'],
+}
+const AUTO_BACKUP_KEY = 'cocaine.autoBackup'
+
+let filesTab: FilesTab = 'overview'
+let gameFiles: GameFiles | undefined
+let saveBackups: SaveBackup[] | undefined
+let filesError = ''
+let filesBusy = ''
+let filesRequest = 0
+let filesNote = ''
+/** `null` until a search was started. */
+let foundGames: string[] | null = null
+/** The button that asks once more before it acts. */
+let filesConfirm = ''
+
+function autoBackupOn(): boolean {
+  try {
+    return localStorage.getItem(AUTO_BACKUP_KEY) !== '0'
+  } catch {
+    return true
+  }
+}
+
+async function refreshFiles(): Promise<void> {
+  const request = ++filesRequest
+  const [files, backups] = await Promise.allSettled([
+    invoke<GameFiles>('game_files', { config }),
+    config.paths.dataDir ? invoke<SaveBackup[]>('list_save_backups', { dataDir: config.paths.dataDir }) : Promise.resolve([]),
+    refreshVodkaPreview(),
+  ])
+  if (request !== filesRequest) return
+  filesError = ''
+  if (files.status === 'fulfilled') gameFiles = files.value
+  else filesError = String(files.reason)
+  if (backups.status === 'fulfilled') saveBackups = backups.value
+  else filesError = String(backups.reason)
+  if (tab === 'Files') renderPane()
+}
+
+/** One action of the page: its button waits, and its result or error is said on the page. */
+async function filesAction(name: string, action: () => Promise<string | void>): Promise<void> {
+  if (filesBusy) return
+  filesBusy = name
+  filesConfirm = ''
+  filesNote = ''
+  renderPane()
+  let failed = ''
+  try {
+    filesNote = (await action()) ?? ''
+  } catch (error) {
+    failed = String(error)
+  }
+  filesBusy = ''
+  await refreshFiles()
+  if (failed) filesError = failed
+  if (tab === 'Files') renderPane()
+}
+
+/** saves-backup-20261224-213000 (UTC) as a local time. */
+function backupTime(name: string): string {
+  const m = /(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)/.exec(name)
+  if (!m) return name
+  const [y, mo, d, h, mi, s] = m.slice(1).map(Number)
+  return new Date(Date.UTC(y, mo - 1, d, h, mi, s)).toLocaleString(document.documentElement.lang || [], { dateStyle: 'medium', timeStyle: 'short' })
+}
+
+function savedAt(unix: number): string {
+  return new Date(unix * 1000).toLocaleString(document.documentElement.lang || [], { dateStyle: 'medium', timeStyle: 'short' })
+}
+
+/** The save VODKA or Cocaine 1 wrote last, to be copied over with one button. */
+function renderOldSaves(): string {
+  const p = vodkaPreview
+  const has = Boolean(p?.found && !p.sameAsCurrent && p.saveFiles > 0)
+  const mine = gameFiles?.saves?.newestUnix ?? 0
+  const asking = filesConfirm === 'old-saves'
+  const detail = !p
+    ? 'Looking for saves…'
+    : has
+      ? `Last saved ${savedAt(p.saveNewestUnix)}`
+      : 'No saves found there automatically. Pick the VODKA folder.'
+  return `
+    <section class="file-card">
+      <div class="file-head">
+        <div class="file-copy">
+          <h2>Newest save from VODKA</h2>
+          <p class="file-strong">${esc(detail)}</p>
+          ${has ? `<p class="file-path" data-no-i18n>${esc(p!.sourceDir)}</p>` : ''}
+          ${mine ? `<p>${esc(`Current save in Cocaine: ${savedAt(mine)}`)}</p>` : ''}
+          ${has && mine > p!.saveNewestUnix ? '<p class="file-warn">Your current save in Cocaine is newer than this one.</p>' : ''}
+        </div>
+        <div class="file-actions">
+          ${filesButton('files-pick-old', icons.folder, 'Other folder')}
+          ${has ? filesButton('files-old-saves', icons.download, asking ? 'Yes, take it over' : 'Take over', true) : ''}
+        </div>
+      </div>
+      <p class="file-foot">It is only copied. Your current save is backed up first.</p>
+    </section>`
+}
+
+function filesButton(action: string, icon: string, label: string, primary = false, attrs = ''): string {
+  const waiting = filesBusy === action
+  return `<button type="button" class="btn sm${primary ? ' primary' : ''}" data-action="${action}"${filesBusy ? ' disabled' : ''} ${attrs}>
+    ${waiting ? icons.refresh : icon}<span>${label}</span></button>`
+}
+
+function renderGameCard(): string {
+  const dir = config.paths.gameDir
+  const st = pathStates.gameDir
+  const ok = st.state === 'ok'
+  const facts = [
+    gameFiles?.gameVersion ? `Version ${gameFiles.gameVersion}` : '',
+    gameFiles?.gameDriveFree != null ? `${formatBytes(gameFiles.gameDriveFree)} free on this drive` : '',
+  ].filter(Boolean)
+  const found =
+    foundGames === null
+      ? ''
+      : foundGames.length
+        ? foundGames
+            .map(
+              path => `
+          <div class="file-row">
+            <div class="file-copy"><strong data-no-i18n>${esc(path)}</strong></div>
+            ${
+              path.toLowerCase() === dir.toLowerCase()
+                ? '<span class="runtime-tag">In use</span>'
+                : `<button type="button" class="btn sm primary" data-action="files-use-game" data-path-value="${esc(path)}"><span>Use this one</span></button>`
+            }
+          </div>`,
+            )
+            .join('')
+        : '<p class="file-empty">The game was not found automatically. Use “Choose folder” and pick the folder with game_scarlett_master.exe.</p>'
+  return `
+    <section class="file-card file-game" data-ok="${ok}">
+      <div class="file-game-head">
+        <span class="file-icon">${icons.play}</span>
+        <div class="file-copy">
+          <h2>${ok ? 'Game found' : 'Game not found yet'}</h2>
+          <p class="file-path" data-no-i18n>${esc(dir || '—')}</p>
+          ${ok ? '' : `<p class="file-warn">${esc(st.detail)}</p>`}
+          <div class="file-facts">${facts.map(f => `<span>${esc(f)}</span>`).join('')}</div>
+        </div>
+      </div>
+      <div class="file-actions">
+        <button type="button" class="btn sm${ok ? '' : ' primary'}" data-pick="gameDir">${icons.folder}<span>Choose folder</span></button>
+        ${filesButton('files-find-game', icons.search, 'Search automatically')}
+        ${ok ? filesButton('files-open', icons.arrowRight, 'Open folder', false, 'data-folder="game"') : ''}
+      </div>
+      ${found}
+    </section>`
+}
+
+function renderFileOverview(): string {
+  const folder = (id: GameFolder['id']) => gameFiles?.folders.find(f => f.id === id)
+  const last = saveBackups?.[0]
+  const tile = (icon: string, title: string, value: string, note: string, target: FilesTab) => `
+    <button type="button" class="file-tile" data-files-tab="${target}">
+      <span class="file-icon">${icon}</span>
+      <span class="file-tile-title">${title}</span>
+      <strong>${esc(value)}</strong>
+      <small>${esc(note)}</small>
+    </button>`
+  const total = gameFiles?.folders.reduce((sum, f) => sum + f.bytes, 0)
+  return `
+    ${renderGameCard()}
+    <div class="file-tiles">
+      ${tile(icons.download, 'Save backups', saveBackups ? String(saveBackups.length) : '…', last ? `Last: ${backupTime(last.name)}` : 'None yet', 'saves')}
+      ${tile(icons.shaders, 'Shader Cache', folder('cache') ? formatBytes(folder('cache')!.bytes) : '…', `${folder('cache')?.files ?? 0} files`, 'storage')}
+      ${tile(icons.folder, 'Used by Cocaine', total != null ? formatBytes(total) : '…', 'Without the game itself', 'storage')}
+    </div>`
+}
+
+function renderFileSaves(): string {
+  const rows = saveBackups?.length
+    ? saveBackups
+        .map(b => {
+          const asking = filesConfirm === b.name
+          return `
+        <div class="file-row">
+          <div class="file-copy">
+            <strong data-no-i18n>${esc(backupTime(b.name))}</strong>
+            <small>${b.name.startsWith('saves-auto-') ? 'Automatic' : 'Backup'} · ${b.totalFiles} files · ${formatBytes(b.totalBytes)}</small>
+          </div>
+          <button type="button" class="btn sm${asking ? ' primary' : ''}" data-action="files-restore" data-backup="${esc(b.name)}"${filesBusy ? ' disabled' : ''}>
+            ${icons.revert}<span>${asking ? 'Yes, restore' : 'Restore'}</span></button>
+        </div>`
+        })
+        .join('')
+    : `<p class="file-empty">${saveBackups ? 'No backup yet.' : 'Loading…'}</p>`
+  return `
+    ${renderOldSaves()}
+    <section class="file-card">
+      <div class="file-head">
+        <div class="file-copy">
+          <h2>Save backups</h2>
+          <p>Restoring replaces the current saves. These are backed up first.</p>
+        </div>
+        <div class="file-actions">
+          ${filesButton('files-open-saves', icons.folder, 'Open folder')}
+          ${filesButton('files-backup', icons.download, 'Back up now', true)}
+        </div>
+      </div>
+      ${renderAutoBackupRow()}
+      ${rows}
+    </section>
+`
+}
+
+function renderAutoBackupRow(): string {
+  return `
+    <div class="file-row">
+      <div class="file-copy">
+        <strong>Back up before every start</strong>
+        <small>Only when something changed. The last 5 automatic backups are kept.</small>
+      </div>
+      <label class="switch"><input type="checkbox" data-auto-backup aria-label="Back up before every start"${autoBackupOn() ? ' checked' : ''}><span class="switch-track"></span></label>
+    </div>`
+}
+
+function renderFileStorage(): string {
+  const folders = gameFiles?.folders ?? []
+  const max = Math.max(1, ...folders.map(f => f.bytes))
+  const asking = filesConfirm === 'cache'
+  return `
+    <section class="file-card">
+      <div class="file-head">
+        <div class="file-copy">
+          <h2>What takes up space</h2>
+          <p>Only Cocaine's own folders. Your game folder is never changed.</p>
+        </div>
+        <div class="file-actions">${filesButton('files-refresh', icons.refresh, 'Recheck')}</div>
+      </div>
+      ${
+        folders.length
+          ? folders
+              .map(
+                f => `
+        <div class="file-row">
+          <div class="file-copy">
+            <strong>${FOLDER_TEXT[f.id][0]}</strong>
+            <small>${FOLDER_TEXT[f.id][1]}</small>
+            <div class="file-bar"><i style="width:${Math.max(f.bytes ? 1 : 0, Math.round((f.bytes / max) * 100))}%"></i></div>
+          </div>
+          <span class="file-size">${formatBytes(f.bytes)}</span>
+          ${filesButton('files-open', icons.folder, 'Open', false, `data-folder="${f.id}"`)}
+        </div>`,
+              )
+              .join('')
+          : `<p class="file-empty">${gameFiles ? 'No folders set yet.' : 'Loading…'}</p>`
+      }
+    </section>
+    <section class="file-card">
+      <div class="file-head">
+        <div class="file-copy">
+          <h2>Clear the shader cache</h2>
+          <p>Helps with picture errors or after a driver update. Shaders have to be prepared again afterwards, which takes a while.</p>
+        </div>
+        <div class="file-actions">
+          <button type="button" class="btn sm${asking ? ' danger' : ''}" data-action="files-clear-cache"${filesBusy || isBusyProcess() ? ' disabled' : ''}>
+            ${icons.revert}<span>${asking ? 'Yes, clear it' : 'Clear cache'}</span></button>
+        </div>
+      </div>
+    </section>`
+}
+
+function renderFiles(): string {
+  const body =
+    filesTab === 'overview'
+      ? renderFileOverview()
+      : filesTab === 'saves'
+        ? renderFileSaves()
+        : filesTab === 'storage'
+          ? renderFileStorage()
+          : `<div class="flat-rows">${gameTabPathKeys.map(renderPathSettingRow).join('')}</div>
+             <div class="adv-section">
+               <h3 class="adv-section-title">Start &amp; Saves</h3>
+               <div class="file-card">${renderAutoBackupRow()}</div>
+               <div class="flat-rows">${gameTabLaunchFields.map(renderFieldByKey).join('')}</div>
+             </div>`
+  return `
+    <div class="files-stack">
+      <div class="tabs-row">
+        <div class="underline-tabs" role="tablist" aria-label="Game Files">
+          ${FILES_TABS.map(t => `<button type="button" class="underline-tab" role="tab" data-files-tab="${t.id}" aria-selected="${filesTab === t.id}">${esc(t.label)}</button>`).join('')}
+        </div>
+      </div>
+      ${filesError ? `<div class="file-msg" data-bad="true" role="alert">${esc(filesError)}</div>` : filesNote ? `<div class="file-msg" role="status">${esc(filesNote)}</div>` : ''}
+      ${body}
+    </div>`
+}
+
+async function runFilesAction(name: string, button?: HTMLButtonElement): Promise<void> {
+  const dataDir = config.paths.dataDir
+  switch (name) {
+    case 'files-refresh':
+      await filesAction(name, async () => {})
+      break
+    case 'files-find-game':
+      await filesAction(name, async () => {
+        foundGames = await invoke<string[]>('find_game')
+      })
+      break
+    case 'files-use-game':
+      foundGames = null
+      await changePath('gameDir', button?.dataset.pathValue ?? '')
+      break
+    case 'files-open':
+      await invoke('open_folder', { config, id: button?.dataset.folder })
+      break
+    case 'files-open-saves':
+      await invoke('open_saves_folder', { dataDir })
+      break
+    case 'files-pick-old': {
+      const picked = await open({ directory: true, multiple: false, title: 'VODKA' })
+      if (typeof picked !== 'string') break
+      vodkaCustomDir = picked
+      await filesAction(name, async () => {})
+      break
+    }
+    case 'files-old-saves': {
+      if (filesConfirm !== 'old-saves') {
+        filesConfirm = 'old-saves'
+        renderPane()
+        break
+      }
+      const sourceDir = vodkaPreview?.sourceDir
+      await filesAction(name, async () => {
+        const report = await invoke<VodkaImportReport>('import_from_vodka', {
+          config,
+          sourceDir,
+          options: { saves: true, mods: false, settings: false, bindings: false, launcherOptions: false },
+        })
+        config = report.config
+        return 'The save is taken over. Your previous save is now a backup.'
+      })
+      break
+    }
+    case 'files-backup':
+      await filesAction(name, async () =>
+        (await invoke<SaveBackup | null>('backup_saves', { dataDir, auto: false })) ? 'Your saves are backed up.' : 'There are no saves to back up yet.',
+      )
+      break
+    case 'files-restore': {
+      const backup = button?.dataset.backup ?? ''
+      if (filesConfirm !== backup) {
+        filesConfirm = backup
+        renderPane()
+        break
+      }
+      await filesAction(name, async () => {
+        await invoke('restore_save_backup', { dataDir, name: backup })
+        return 'The backup is restored. Your previous saves are now a backup too.'
+      })
+      break
+    }
+    case 'files-clear-cache':
+      if (filesConfirm !== 'cache') {
+        filesConfirm = 'cache'
+        renderPane()
+        break
+      }
+      await filesAction(name, async () => {
+        const freed = await invoke<number>('clear_shader_cache', { cacheDir: config.paths.cacheDir })
+        return `${formatBytes(freed)} freed. Now press “Prepare Shaders”.`
+      })
+      break
+  }
+}
+
 function selectTab(next: Tab, focus = false): void {
   if (tab !== next) {
     tab = next
+    updateOpen = false
+    filesConfirm = ''
+    filesNote = ''
     if (notice && !notice.error) setNotice()
     renderPane()
     const canvas = el('canvas')
@@ -4328,6 +4748,7 @@ function selectTab(next: Tab, focus = false): void {
     if (tab === 'Settings' || tab === 'Play') void refreshSettings()
     if (tab === 'Runtimes' && !runtimeBusy) void refreshRuntimes()
     if (tab === 'Setup') void refreshSetup()
+    if (tab === 'Files') void refreshFiles()
     if (tab === 'Mods') {
       modReplace = undefined
       void refreshMods()
@@ -4341,6 +4762,7 @@ function selectTab(next: Tab, focus = false): void {
  * ============================================================================ */
 
 async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<void> {
+  if (name.startsWith('files-')) return runFilesAction(name, triggerBtn)
   switch (name) {
     case 'dismiss-notice':
       setNotice()
@@ -4652,13 +5074,21 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       break
     }
     case 'check-update':
-      await checkForUpdates(true)
+      if (updateInfo?.updateAvailable && !updateOpen) {
+        updateOpen = true
+        drawUpdateUi()
+      } else await checkForUpdates(true)
+      el('canvas')?.scrollTo({ top: 0, behavior: 'smooth' })
+      break
+    case 'open-releases':
+      await invoke('open_link', { name: 'cocaine-releases' })
       break
     case 'install-update':
       await installUpdate()
       break
     case 'dismiss-update':
       updateDismissed = true
+      updateOpen = false
       drawUpdateUi()
       break
   }
@@ -4673,25 +5103,36 @@ function drawUpdateUi(): void {
   const railBtn = el<HTMLButtonElement>('rail-update-btn')
   if (railBtn) {
     railBtn.disabled = updateChecking || updateInstalling
+    railBtn.classList.toggle('is-checking', updateChecking)
     railBtn.classList.toggle('has-update', Boolean(updateInfo?.updateAvailable))
     if (updateInstalling) {
       railBtn.innerHTML = `<span class="dot live"></span><span class="rail-update-label">Updating…</span>`
     } else if (updateChecking) {
-      railBtn.innerHTML = `<span class="rail-update-ver">v${esc(version)}</span><span class="rail-update-label">…</span>`
+      railBtn.innerHTML = `${icons.refresh}<span class="rail-update-ver">v${esc(version)}</span>`
     } else if (updateInfo?.updateAvailable) {
       railBtn.innerHTML = `<span class="dot live"></span><span class="rail-update-label">Update v${esc(updateInfo.latestVersion)}</span>`
       railBtn.title = `Cocaine v${updateInfo.latestVersion} is available — click to install`
     } else {
-      railBtn.innerHTML = `<span class="rail-update-ver">v${esc(version)}</span>`
+      railBtn.innerHTML = `${icons.download}<span class="rail-update-ver">v${esc(version)}</span>`
       railBtn.title = `Cocaine v${version} — click to check for updates`
     }
   }
 
   const banner = el('update-banner')
   if (!banner) return
-  const show = updateInstalling || (Boolean(updateInfo?.updateAvailable) && !updateDismissed)
+  const available = Boolean(updateInfo?.updateAvailable)
+  const show = updateInstalling || updateOpen || (available && !updateDismissed) || (tab === 'Play' && ready && !available)
   banner.hidden = !show
   if (!show) return
+  banner.dataset.state = updateInstalling
+    ? 'installing'
+    : updateChecking
+      ? 'checking'
+      : updateError
+        ? 'error'
+        : available
+          ? 'available'
+          : 'current'
 
   if (updateInstalling) {
     const p = updateProgress
@@ -4717,44 +5158,70 @@ function drawUpdateUi(): void {
     return
   }
 
-  if (updateInfo?.updateAvailable) {
-    const sizeText = updateInfo.assetSize ? ` · ${formatBytes(updateInfo.assetSize)}` : ''
-    const busy = isBusyProcess() || runtimeBusy
-    banner.innerHTML = `
+  const busy = isBusyProcess() || runtimeBusy
+  const closeBtn = updateOpen || available
+    ? `<button type="button" class="btn sm ghost icon-only" data-action="dismiss-update" title="Close" aria-label="Close">${icons.close}</button>`
+    : ''
+  const releases = `<button type="button" class="btn sm" data-action="open-releases"><span>View on GitHub</span></button>`
+  const card = (icon: string, title: string, detail: string, actions: string, extra = '') => `
       <div class="update-banner-head">
+        <span class="update-icon">${icon}</span>
         <div class="update-banner-copy">
-          <strong>Cocaine v${esc(updateInfo.latestVersion)} is available</strong>
-          <small>Installed v${esc(updateInfo.currentVersion)}${esc(sizeText)} · Verified with SHA-256 from ${esc(updateInfo.source ?? 'GitHub')}</small>
+          <strong>${esc(title)}</strong>
+          <small>${esc(detail)}</small>
         </div>
-        <div class="update-banner-actions">
-          <button type="button" class="btn sm ghost" data-action="dismiss-update">Later</button>
-          <button type="button" class="btn sm primary" data-action="install-update"${busy ? ' disabled' : ''}>
-            <span>Update &amp; Restart</span>
-          </button>
-        </div>
-      </div>`
+        <div class="update-banner-actions">${actions}${closeBtn}</div>
+      </div>${extra}`
+
+  if (updateChecking) {
+    banner.innerHTML = card(icons.refresh, 'Looking for a new version…', `Installed v${version}`, '')
+  } else if (updateError) {
+    banner.innerHTML = card(
+      icons.download,
+      'The update check did not work',
+      updateError,
+      `${releases}<button type="button" class="btn sm primary" data-action="check-update"><span>Try again</span></button>`,
+    )
+  } else if (available && updateInfo) {
+    const size = updateInfo.assetSize ? formatBytes(updateInfo.assetSize) : ''
+    const notes = updateInfo.notes.trim()
+    banner.innerHTML = card(
+      icons.download,
+      `Cocaine v${updateInfo.latestVersion} is ready`,
+      `Installed v${updateInfo.currentVersion}${size ? ` · ${size}` : ''} · Saves, mods and settings stay`,
+      `<button type="button" class="btn primary" data-action="install-update"${busy ? ' disabled' : ''} title="${busy ? 'Close the game first' : ''}">
+        ${icons.download}<span>Update &amp; Restart</span>
+      </button>`,
+      `<div class="update-more">
+        ${notes ? `<details class="update-notes"><summary>What's new</summary><pre>${esc(notes.slice(0, 6000))}</pre></details>` : '<span></span>'}
+        ${releases}
+      </div>`,
+    )
+  } else {
+    const when = updateCheckedAt ? new Date(updateCheckedAt).toLocaleTimeString(document.documentElement.lang || [], { hour: '2-digit', minute: '2-digit' }) : ''
+    banner.innerHTML = card(
+      icons.check,
+      updateCheckedAt ? 'Cocaine is up to date' : 'Updates',
+      when ? `Version ${version} · checked at ${when}` : `Version ${version}`,
+      `${releases}<button type="button" class="btn sm" data-action="check-update">${icons.refresh}<span>Check for updates</span></button>`,
+    )
   }
 }
 
 async function checkForUpdates(manual: boolean): Promise<void> {
   if (updateChecking || updateInstalling) return
-  if (manual && updateInfo?.updateAvailable && updateDismissed) {
-    updateDismissed = false
-    drawUpdateUi()
-    return
-  }
+  if (manual) updateOpen = true
   updateChecking = true
+  updateError = ''
   drawUpdateUi()
   try {
     const info = await invoke<UpdateInfo>('check_update')
     updateInfo = info
-    if (info.updateAvailable) {
-      updateDismissed = false
-    } else if (manual) {
-      setNotice(`Cocaine v${info.currentVersion} is up to date.`)
-    }
+    updateCheckedAt = Date.now()
+    if (info.updateAvailable) updateDismissed = false
   } catch (error) {
-    if (manual) setNotice(error, true)
+    updateInfo = undefined
+    updateError = String(error)
   } finally {
     updateChecking = false
     drawUpdateUi()
@@ -4802,6 +5269,14 @@ function wireEvents(): void {
     if (!button) return
 
     try {
+      if (button.dataset.filesTab) {
+        filesTab = button.dataset.filesTab as FilesTab
+        filesConfirm = ''
+        filesNote = ''
+        if (tab === 'Files') renderPane()
+        else selectTab('Files')
+        return
+      }
       if (button.dataset.uiScale) {
         writeUiScale(button.dataset.uiScale)
         for (const b of document.querySelectorAll<HTMLButtonElement>('[data-ui-scale]')) {

@@ -2,6 +2,17 @@
 
 ## 2.0.3 (2026-12-24)
 
+### Neu
+- Eigener Reiter **Spieldateien**: Spielordner wählen oder automatisch suchen, Spielversion und freier Platz, Spielstände, Speicherplatz, Ordner und Optionen.
+- Der zuletzt gespeicherte Stand aus VODKA oder Cocaine 1 wird mit Datum und Uhrzeit angezeigt und lässt sich einzeln übernehmen. Er wird nur kopiert, der bisherige Stand vorher gesichert.
+- Spielstände lassen sich im Launcher sichern und zurückholen. Vor jedem Start entsteht eine Sicherung, wenn sich etwas geändert hat; die letzten 5 automatischen bleiben. Abschaltbar.
+- Der Shader-Cache lässt sich nach Rückfrage leeren.
+
+### Geändert
+- Ruhigeres, moderneres Fenster: neue Reiterleiste, besser lesbare Schrift und deutlichere Knöpfe.
+- Updates haben einen eigenen Bereich. Er zeigt installierte und neue Version, was neu ist und warum eine Suche nicht geklappt hat.
+- Die Ordner sind aus den Einstellungen in den Reiter Spieldateien umgezogen.
+
 ### Behoben
 - Der Update-Knopf sucht dort, wo die Versionen erscheinen: `Bddha0/Cocaine`. Er findet jetzt auch Versionen, die auf GitHub als Pre-Release markiert sind.
 

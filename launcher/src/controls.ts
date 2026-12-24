@@ -374,7 +374,7 @@ export const settingsTabs: { id: SettingsTab; label: string }[] = [
   { id: 'graphics', label: 'Graphics' },
   { id: 'upscaling', label: 'Upscaling & Frame Gen' },
   { id: 'keybinds', label: 'Keybinds' },
-  { id: 'game', label: 'Game & Paths' },
+  { id: 'game', label: 'Game & Look' },
   { id: 'advanced', label: 'Advanced' },
 ]
 

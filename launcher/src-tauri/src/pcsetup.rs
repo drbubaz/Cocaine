@@ -482,7 +482,7 @@ const GAME_FILES: &[(&str, &str)] = &[
 fn check_game_files(game_dir: &Path) -> Check {
     let title = "Game files";
     if game_dir.as_os_str().is_empty() {
-        return Check::new("gamefiles", title, Status::Info, "Choose the game folder in Settings → Game & Paths first.");
+        return Check::new("gamefiles", title, Status::Info, "Choose the game folder in Game Files → Folders & Options first.");
     }
     let missing: Vec<&str> = GAME_FILES.iter().filter(|(p, _)| !game_dir.join(p).is_file()).map(|(_, l)| *l).collect();
     if missing.is_empty() {

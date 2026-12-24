@@ -33,6 +33,8 @@ pub struct VodkaProfilePreview {
     pub save_slots: usize,
     pub save_files: usize,
     pub save_bytes: u64,
+    /// When the last save there was written; 0 without saves.
+    pub save_newest_unix: u64,
     pub mod_names: Vec<String>,
     pub mod_dirs: Vec<String>,
     pub has_settings_ini: bool,
@@ -465,7 +467,7 @@ fn title_dirs(data_dir: &Path) -> Vec<String> {
         for entry in entries.flatten() {
             if entry.file_type().is_ok_and(|ft| ft.is_dir()) {
                 let name = entry.file_name().to_string_lossy().into_owned();
-                if !name.starts_with("backup-") && !name.starts_with("saves-backup-") && name != "titles" {
+                if !name.starts_with("backup-") && !name.starts_with("saves-backup-") && !name.starts_with("saves-auto-") && name != "titles" {
                     names.push(name);
                 }
             }
@@ -580,6 +582,7 @@ fn inspect(cocaine_base: &Path, config: &Config, custom_dir: Option<&Path>, root
             save_slots: 0,
             save_files: 0,
             save_bytes: 0,
+            save_newest_unix: 0,
             mod_names: Vec::new(),
             mod_dirs: Vec::new(),
             has_settings_ini: false,
@@ -610,7 +613,11 @@ fn inspect(cocaine_base: &Path, config: &Config, custom_dir: Option<&Path>, root
         dirs
     };
     let Layout { root: source_dir, data_dir, config: vodka_cfg, .. } = layout;
-    let has_saves = newest_save(&data_dir).is_some();
+    let newest = newest_save(&data_dir);
+    let has_saves = newest.is_some();
+    let save_newest_unix = newest
+        .and_then(|time| time.duration_since(SystemTime::UNIX_EPOCH).ok())
+        .map_or(0, |time| time.as_secs());
 
     let mut save_slots = 0usize;
     let mut save_files = 0usize;
@@ -661,6 +668,7 @@ fn inspect(cocaine_base: &Path, config: &Config, custom_dir: Option<&Path>, root
         save_slots,
         save_files,
         save_bytes,
+        save_newest_unix,
         mod_names: mod_names(&mods),
         mod_dirs,
         has_settings_ini,
@@ -683,7 +691,7 @@ fn copy_tree_clean(from: &Path, to: &Path) -> Result<u64> {
         let entry = entry?;
         let name = entry.file_name();
         let name_str = name.to_string_lossy();
-        if name_str.starts_with("backup-") || name_str.starts_with("saves-backup-") {
+        if name_str.starts_with("backup-") || name_str.starts_with("saves-backup-") || name_str.starts_with("saves-auto-") {
             continue;
         }
         let target = to.join(&name);
@@ -1295,6 +1303,7 @@ mod tests {
         let roots = [named.clone(), vodka.clone(), base.clone()];
 
         let preview = inspect(&base, &config, None, &roots);
+        assert!(preview.save_newest_unix > 0);
         assert_eq!((preview.source_dir, preview.save_files), (vodka, 1));
         assert_eq!(preview.mod_names, ["worldsmit.dll"]);
 

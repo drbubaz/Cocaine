@@ -13,6 +13,9 @@ use std::{
 
 const TITLE: &str = "7952987A";
 const BACKUP: &str = "saves-backup-";
+/// Made before a start. Only these are ever thinned out.
+const AUTO_BACKUP: &str = "saves-auto-";
+const AUTO_KEPT: usize = 5;
 
 #[derive(Default, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -347,7 +350,7 @@ fn scan(
 }
 
 fn valid_backup(name: &str) -> bool {
-    name.strip_prefix(BACKUP).is_some_and(|suffix| {
+    name.strip_prefix(BACKUP).or_else(|| name.strip_prefix(AUTO_BACKUP)).is_some_and(|suffix| {
         suffix
             .split('-')
             .all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
@@ -370,7 +373,9 @@ pub fn list_save_backups(data: &Path) -> Result<Vec<Backup>> {
             backups.push(Backup { name, stats });
         }
     }
-    backups.sort_by(|a, b| b.name.cmp(&a.name));
+    // By time, whichever kind it is.
+    let stamp = |b: &Backup| b.name.trim_start_matches(|c: char| !c.is_ascii_digit()).to_owned();
+    backups.sort_by_key(|b| std::cmp::Reverse(stamp(b)));
     Ok(backups)
 }
 
@@ -388,8 +393,8 @@ fn backup_stamp() -> String {
     unix(SystemTime::now()).to_string()
 }
 
-fn backup_path(title: &Path) -> Result<PathBuf> {
-    let stem = format!("{BACKUP}{}", backup_stamp());
+fn backup_path(title: &Path, kind: &str) -> Result<PathBuf> {
+    let stem = format!("{kind}{}", backup_stamp());
     let mut dest = title.join(&stem);
     let mut n = SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis();
     while dest.try_exists()? {
@@ -456,7 +461,7 @@ fn replace(
         stats.total_files, stats.story_slots
     );
     let backup = if existing {
-        let path = backup_path(&title)?;
+        let path = backup_path(&title, BACKUP)?;
         fs::rename(&target, &path).context("Backing up active saves")?;
         Some(path)
     } else {
@@ -484,6 +489,54 @@ pub fn import_saves_universal(source: &Path, data: &Path) -> Result<String> {
     replace(&resolve_saves_dir(source)?, data, |from, to| {
         fs::rename(from, to)
     })
+}
+
+/// Copies the active saves beside themselves. `auto`: before a start, only when they changed since
+/// the last such copy, and the oldest of these beyond [`AUTO_KEPT`] go. `None`: nothing to copy.
+pub fn backup_saves(data: &Path, auto: bool) -> Result<Option<Backup>> {
+    let title = crate::config::data_dir(data)?.join(TITLE);
+    directory(&title)?;
+    let source = live(data);
+    if !directory(&source)? {
+        return Ok(None);
+    }
+    let stats = walk(&source, None)?;
+    if stats.total_files == 0 {
+        return Ok(None);
+    }
+    let autos = || -> Result<Vec<Backup>> {
+        Ok(list_save_backups(data)?.into_iter().filter(|b| b.name.starts_with(AUTO_BACKUP)).collect())
+    };
+    if auto && let Some(last) = autos()?.first() {
+        let made = fs::metadata(title.join(&last.name))?.modified()?;
+        if last.stats.total_files == stats.total_files
+            && last.stats.total_bytes == stats.total_bytes
+            && stats.newest_unix <= unix(made)
+        {
+            return Ok(None);
+        }
+    }
+    let stage = tempfile::Builder::new().prefix(".saves-backup-staging-").tempdir_in(&title)?;
+    let copied = walk(&source, Some(stage.path())).context("Copying the saves")?;
+    ensure!(
+        copied.total_files == stats.total_files && copied.total_bytes == stats.total_bytes,
+        "The saves changed during the backup"
+    );
+    let path = backup_path(&title, if auto { AUTO_BACKUP } else { BACKUP })?;
+    fs::rename(stage.path(), &path)?;
+    let _ = stage.keep();
+    if auto {
+        for old in autos()?.iter().skip(AUTO_KEPT) {
+            fs::remove_dir_all(title.join(&old.name))?;
+        }
+    }
+    let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    Ok(Some(Backup { name, stats: copied }))
+}
+
+/// The active saves; `None` without any.
+pub fn active(data: &Path) -> Option<Stats> {
+    walk(&live(data), None).ok().filter(|stats| stats.total_files > 0)
 }
 
 pub fn restore_save_backup(data: &Path, name: &str) -> Result<String> {
@@ -518,6 +571,30 @@ mod tests {
         fs::write(slot.join("0"), bytes).unwrap();
         fs::write(root.join("SARC2"), bytes).unwrap();
         root
+    }
+
+    #[test]
+    fn automatic_backups_follow_changes_and_only_they_are_thinned_out() {
+        let tmp = tempfile::tempdir().unwrap();
+        assert!(backup_saves(tmp.path(), true).unwrap().is_none());
+        let root = fixture(tmp.path(), b"one");
+        let own = backup_saves(tmp.path(), false).unwrap().unwrap().name;
+        assert!(own.starts_with(BACKUP));
+        assert!(backup_saves(tmp.path(), true).unwrap().unwrap().name.starts_with(AUTO_BACKUP));
+        assert!(backup_saves(tmp.path(), true).unwrap().is_none(), "nothing changed");
+        for n in 0..7 {
+            fs::write(root.join("SARC2"), vec![b'x'; 10 + n]).unwrap();
+            assert!(backup_saves(tmp.path(), true).unwrap().is_some());
+        }
+        let all = list_save_backups(tmp.path()).unwrap();
+        assert_eq!(all.iter().filter(|b| b.name.starts_with(AUTO_BACKUP)).count(), AUTO_KEPT);
+        assert!(all.iter().any(|b| b.name == own));
+        // The live saves are untouched, and an automatic copy can be brought back.
+        assert_eq!(fs::read(root.join("SARC2")).unwrap().len(), 16);
+        let auto = all.iter().find(|b| b.name.starts_with(AUTO_BACKUP)).unwrap();
+        fs::write(root.join("SARC2"), b"lost").unwrap();
+        restore_save_backup(tmp.path(), &auto.name).unwrap();
+        assert_eq!(fs::read(root.join("SARC2")).unwrap().len(), 16);
     }
 
     #[test]

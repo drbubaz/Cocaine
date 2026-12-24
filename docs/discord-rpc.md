@@ -10,7 +10,7 @@ Cocaine Launcher includes a built-in, zero-dependency Discord Rich Presence (RPC
 
 In priority order:
 
-1. **User local override** — `discord.clientId` in `launcher-config.json` (editable in **Settings → Game & Paths → Discord Rich Presence**).
+1. **User local override** — `discord.clientId` in `launcher-config.json` (editable in **Settings → Game & Look → Discord Rich Presence**).
 2. **Build-time default** — `COCAINE_DISCORD_APP_ID` environment variable compiled into `cocaine-launcher.exe`.
 3. **Server-side remote config (HTTPS JSON)** — fetched from:
    - `discord.configUrl` in `launcher-config.json`, or
