@@ -1,0 +1,7 @@
+# Native root SRVs for 65de113e23fa4fdd (shift <ud_dword>, then <t_reg> <table_slot> <entry> <max_bytes>).
+# ud[2].x holds the 2-bit byte shifts: t128 to t131 from bit 0 up, the raw t0 to t3 of space2 from bit 30 down.
+shift 8
+128 1 0 288
+129 1 4 88
+130 0 10 1540
+131 0 9 588

@@ -1,0 +1,8 @@
+# Packed root SRV offsets in ud[1].z, two bits per view starting at t128.
+shift 6
+128 0 9 1780
+129 0 8 2012
+130 0 6 16
+131 0 11 244
+132 1 2 76
+133 1 0 288

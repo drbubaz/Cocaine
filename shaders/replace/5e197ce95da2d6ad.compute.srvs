@@ -1,0 +1,6 @@
+# Raw buffers of table entries for 5e197ce95da2d6ad (shift <user-data dword>, then t register, table root slot, entry, bytes read)
+shift 8
+128 0 8 608
+129 0 9 1760
+130 1 2 56
+131 0 6 16

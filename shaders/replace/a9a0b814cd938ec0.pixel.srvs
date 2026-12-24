@@ -1,0 +1,4 @@
+# Native root SRV for a9a0b814cd938ec0 (shift <ud_dword>, then <t_reg> <table_slot> <entry> <max_bytes>): the scene's numbers.
+# ud[4].x holds the 2-bit byte shifts: t128 in bits 0 and 1, the raw t0 to t11 of space2 from bit 30 down.
+shift 16
+128 0 24 2048

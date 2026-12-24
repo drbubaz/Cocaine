@@ -1,0 +1,12 @@
+# 1-DWORD descriptor-table texture UAVs for 8bbcbda6008eaa37 (u_reg table_root_slot entry shape)
+# u8 / u9: table 1 entries 16 / 17, which the translation picks from the view heap.
+0 1 11 tex3d
+1 1 12 tex3d
+2 1 13 tex2d
+3 1 18 tex2d
+4 1 9 tex2d
+5 1 10 tex2d
+6 1 14 tex2d
+7 1 15 tex2d
+8 1 16 tex2d
+9 1 17 tex2d

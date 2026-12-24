@@ -1,0 +1,4 @@
+# Packed byte biases in ud[3].z, two bits per raw SRV in units of 4 bytes.
+shift 14
+128 0 24 2048
+129 1 4 84

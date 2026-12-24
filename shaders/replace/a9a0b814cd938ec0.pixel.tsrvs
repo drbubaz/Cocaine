@@ -1,0 +1,21 @@
+# Views the root signature points at for a9a0b814cd938ec0 (t_reg table_root_slot entry shape), the same as for the other programs
+# of tiled_lighting.hlsli. Everything else is read through the table list at t252.
+# ud[4].x holds the 2-bit byte shifts of the raw views, t0 from bit 30 down.
+# The root signature of the pixel program: 20 for ud[5], 2 for t252, 2 for t128, 4 for b128 and b129, 15 here = 43
+# dwords. With the vertex program 25ebc92075b62822 (19 to 21) that is within the 64.
+shift 16
+0 0 27 raw
+1 0 10 raw
+2 0 30 raw
+3 1 3 raw
+4 0 7 raw
+5 0 42 raw
+6 0 21 raw
+7 0 22 raw
+8 0 29 raw
+9 0 44 raw
+10 1 0 raw
+11 1 4 raw
+12 1 10 tex3du
+13 0 121 tex2du
+14 0 145 tex2du

@@ -1,1 +1,120 @@
-# Cocaine
+<div align="center">
+
+<img src="launcher/src/assets/cocaine-logo.png" alt="Cocaine" width="460">
+
+**GTA VI auf dem PC spielen, abgestimmt auf RTX-Laptops mit 8 GB VRAM**
+
+![Version](https://img.shields.io/badge/Version-2.0.0-b794ff?style=flat-square)
+![Plattform](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-5b3fa0?style=flat-square)
+![Grafik](https://img.shields.io/badge/NVIDIA-RTX-5eead4?style=flat-square)
+![Lizenz](https://img.shields.io/badge/Lizenz-GPL--3.0-33235c?style=flat-square)
+
+[Installation](#installation) · [Laptop-Profile](#laptop-profile) · [Hilfe](#hilfe-bei-problemen) · [Selbst bauen](#selbst-bauen) · [Lizenz](#lizenz-und-herkunft)
+
+<img src="docs/images/launcher-spielen.jpg" alt="Startseite des Cocaine-Launchers mit Laptop-Profil und Schnelleinstellungen" width="860">
+
+</div>
+
+## Überblick
+
+Cocaine besteht aus einem Launcher und einer Kompatibilitätsschicht. Sie führt die Xbox-Series-Fassung des Spiels unter Windows mit Direct3D 12 aus. Entwickelt und eingestellt wird für den **ASUS ROG Strix G713PV** (Ryzen 9 7945HX, RTX 4060 Laptop, 32 GB RAM) in **2560 × 1440**.
+
+> [!IMPORTANT]
+> Cocaine enthält **keine Spieldateien und keine Schlüssel**. Du brauchst deine eigene, bereits lauffähige Spielkopie. Ein Kopierschutz wird nicht umgangen.
+
+## Funktionen
+
+| Bereich | Was drin ist |
+|---|---|
+| **Laptop-Profile** | Zwei fertige Einstellungen für 2K auf 8-GB-Karten, mit einem Klick gesetzt |
+| **Bild** | DLSS, Frame Generation, NVIDIA Reflex, HDR10, Raytracing-Optionen |
+| **Im Spiel** | F9 zeigt FPS, Frametime und VRAM. F10 öffnet das Menü |
+| **PC-Einrichtung** | Prüft Treiber, Auslagerungsdatei und GPU-Auswahl und behebt Häufiges per Klick |
+| **Umzug** | Kopiert Spielstände und Einstellungen aus einem früheren Cocaine, das Original bleibt unverändert |
+| **Mods** | Einzeln ein- und ausschalten, ohne den Spielordner zu verändern |
+| **Eingabe** | Tastatur und Maus frei belegbar, Xbox- und DualSense-Controller |
+| **Sprachen** | Deutsch, Englisch und weitere |
+
+<p align="center">
+  <img src="docs/images/launcher-einstellungen.jpg" alt="Einstellungen" width="49%">
+  <img src="docs/images/launcher-runtimes.jpg" alt="Geprüfte Laufzeitdateien" width="49%">
+</p>
+
+## Voraussetzungen
+
+| | Empfohlen |
+|---|---|
+| **System** | Windows 11, 64 Bit, aktuelle Updates |
+| **Grafikkarte** | NVIDIA GeForce RTX mit 8 GB VRAM und aktuellem Treiber |
+| **Prozessor** | 8 Kerne, AVX2 ist Pflicht |
+| **Arbeitsspeicher** | 32 GB |
+| **Speicher** | NVMe-SSD mit freiem Platz für Shader |
+| **Außerdem** | Microsoft Edge WebView2, bei Windows 11 schon dabei |
+
+## Installation
+
+> [!NOTE]
+> Version 2.0.0 ist noch in Erprobung. Eine fertige Download-Version gibt es hier noch nicht, bis dahin gilt [Selbst bauen](#selbst-bauen).
+
+1. Entpacke den Ordner `Cocaine-2` an einen eigenen Ort, zum Beispiel auf den Desktop. Nicht in den Spielordner und nicht in ein älteres Cocaine.
+2. Starte `cocaine-launcher.exe`. Die Datei ist nicht signiert, Windows SmartScreen kann deshalb warnen.
+3. Wähle unter **Einstellungen → Spiel & Pfade** deinen Spielordner.
+4. Optional: Übernimm unter **PC-Einrichtung** deine Spielstände aus Cocaine 1.
+5. Setze auf **Spielen** das Profil **Laptop 2K**.
+6. Klicke auf **Shader vorbereiten** und danach auf **Spielen**. Der erste Start dauert länger.
+
+## Laptop-Profile
+
+| | Laptop 2K | Laptop 2K FPS |
+|---|---|---|
+| **Ausgabe** | 2560 × 1440 | 2560 × 1440 |
+| **DLSS** | Leistung | Ultra-Leistung |
+| **Bildgrenze** | 30 FPS | 30 FPS |
+| **Frame Generation** | aus | aus |
+| **Passanten und Verkehr** | 50 % | 40 % |
+| **Gedacht für** | gleichmäßigen Lauf | wenn es unter 25 FPS bleibt |
+
+Auf einer RTX-Laptop-Karte mit 8 GB wird **Laptop 2K** beim ersten Start automatisch gesetzt. Deine vorherigen Einstellungen werden dabei gesichert. Die Werte sind Startpunkte, noch keine Messergebnisse.
+
+## Tasten im Spiel
+
+| Taste | Funktion |
+|---|---|
+| `F9` | Leistungsanzeige |
+| `F10` | Menü |
+| `F11` | Hinweis schließen |
+| `Alt` + `Enter` | Fenster oder randlos |
+
+## Hilfe bei Problemen
+
+| Problem | Lösung |
+|---|---|
+| **Spiel schließt sich beim Start** | `D3D12` und `SDL3.dll` müssen neben `cocaine.exe` liegen. Danach unter **Runtimes** auf **Erneut prüfen** klicken |
+| **Ruckler nach dem ersten Start** | **Shader vorbereiten** ganz durchlaufen lassen |
+| **FPS fallen nach längerem Spielen** | VRAM in F9 prüfen. Ist er voll, das Spiel neu starten und die Texturen senken |
+| **Zu wenig FPS** | **Laptop 2K FPS** wählen, Netzteil anschließen, Leistungsmodus einschalten |
+| **Fehler ohne klare Ursache** | Unter **Konsole** auf **Support-Paket kopieren** klicken und den Text der Fehlermeldung beilegen |
+
+## Selbst bauen
+
+Benötigt werden Rust, Node.js 24, Visual Studio Build Tools mit C++ und der DirectX Shader Compiler.
+
+```powershell
+.\scripts\build-release.ps1
+```
+
+| Ordner | Inhalt |
+|---|---|
+| `apps/larp` | Hauptprogramm `cocaine.exe` |
+| `crates` | Grafik, Shader-Übersetzung, Eingabe, Ton, Mods |
+| `launcher` | Launcher (Tauri, TypeScript) |
+| `shaders` | Eigene Ersatz-Shader |
+| `docs` | Anleitungen für Mods und Entwicklung |
+
+## Lizenz und Herkunft
+
+Launcher-Gestaltung, Laptop-Abstimmung und Änderungen: © 2026 **drbubaz**.
+
+Cocaine ist freie Software unter der [GNU GPL 3.0 oder neuer](LICENSE), ohne Gewährleistung. Es ist eine veränderte Fassung bestehender Open-Source-Software. Alle Ursprungsprojekte, Urheber und Drittlizenzen stehen in [ATTRIBUTION.md](ATTRIBUTION.md). Wer Cocaine weitergibt, muss den Quellcode unter derselben Lizenz mitliefern.
+
+Kein offizielles Produkt. Keine Verbindung zu Rockstar Games, Take-Two Interactive, Microsoft oder NVIDIA. Alle Marken gehören ihren Inhabern.

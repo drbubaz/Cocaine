@@ -1,0 +1,4 @@
+# 1-DWORD descriptor-table UAVs for 65de113e23fa4fdd (u_reg table_root_slot entry shape).
+0 0 60 buf
+1 0 62 tex2d
+2 0 63 tex2d

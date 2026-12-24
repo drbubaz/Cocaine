@@ -1,0 +1,15 @@
+# t register, root table, entry, shape
+0 1 13 tex2d
+1 0 94 tex2d
+2 1 6 tex2d
+3 1 9 tex2d
+4 1 10 tex2d
+5 0 56 tex2du
+6 0 66 tex2d
+7 0 86 tex2d
+8 1 0 buf
+9 1 2 tex2d
+10 1 5 tex2du
+11 1 7 tex2du
+12 1 8 tex2d
+13 1 11 tex2d

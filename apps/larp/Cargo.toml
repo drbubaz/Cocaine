@@ -1,0 +1,61 @@
+[package]
+name = "larp"
+description = "Command-line front end: inspect, census, convert, run."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "cocaine"
+path = "src/main.rs"
+
+[dependencies]
+larp-core.workspace = true
+larp-pe.workspace = true
+larp-loader.workspace = true
+larp-hle.workspace = true
+larp-shader = { workspace = true, features = ["host"] }
+larp-game.workspace = true
+# Only for the diagnostics build's counting allocator (`main.rs` `HEAP`).
+larp-gpu.workspace = true
+mimalloc.workspace = true
+anyhow.workspace = true
+blake3.workspace = true
+memchr.workspace = true
+clap.workspace = true
+walkdir.workspace = true
+larp-tracy.workspace = true
+larp-ultrawide.workspace = true
+larp-modman.workspace = true
+larp-recomp.workspace = true
+tracing.workspace = true
+
+[features]
+replay = ["larp-gpu/replay"]
+# Debug-level logs and the debugging switches (frame capture, stack dumps,
+# the host debug layer, scripted keys). Off in a plain release build.
+diagnostics = [
+    "larp-core/diagnostics",
+    "larp-gpu/diagnostics",
+    "larp-hle/diagnostics",
+    "larp-loader/diagnostics",
+    "larp-shader/diagnostics",
+]
+# A Tracy profiler client (`larp-tracy`): zones, frame marks, plots and
+# thread names for `tracy-profiler` or `tracy-capture` to read. Off in the
+# release and diag builds.
+tracy = ["larp-tracy/tracy"]
+# The same zones without a profiler: the slow ones as lines in the file
+# `LARP_SLOW_ZONES` names. Off in the release and diag builds.
+slow-zones = ["larp-tracy/slow"]
+# NVIDIA's Aftermath on Windows (`larp-gpu` `aftermath.rs`, `LARP_AFTERMATH`): built only
+# when asked for (`--features aftermath`).
+aftermath = ["larp-hle/aftermath"]
+# VODKA v0.7.7 1e913fe (GPL-3.0-or-later). Training only, link with
+# -Cprofile-generate. Leave off for -Cprofile-use and normal builds.
+pgo-flush = []
+
+[lints]
+workspace = true
