@@ -14,13 +14,13 @@
 - Die Ordner sind aus den Einstellungen in den Reiter Spieldateien umgezogen.
 
 ### Behoben
-- Der Update-Knopf sucht dort, wo die Versionen erscheinen: `Bddha0/Cocaine`. Er findet jetzt auch Versionen, die auf GitHub als Pre-Release markiert sind.
+- Der Update-Knopf sucht jetzt dort, wo die Versionen erscheinen. Er findet jetzt auch Versionen, die auf GitHub als Pre-Release markiert sind.
 
 ## 2.0.2 (2026-12-24)
 
 ### Neu
 - **View + Menu** am Controller öffnet und schließt das F10-Menü, wie in Cocaine 1. `LARP_OVERLAY_PAD_CHORD=0` schaltet das ab.
-- Der Update-Knopf im Launcher holt neue Versionen von GitHub (`drbubaz/Cocaine`), prüft die SHA-256-Summe und startet neu. Runtimes, Mods, Spielstände und Einstellungen bleiben dabei unverändert.
+- Der Update-Knopf im Launcher holt neue Versionen von GitHub, prüft die SHA-256-Summe und startet neu. Runtimes, Mods, Spielstände und Einstellungen bleiben dabei unverändert.
 
 ### Behoben
 - Links und rechts ändern im F10-Menü den gewählten Wert, statt die Seite zu wechseln. Seiten wechseln LB/RB, Tab und Bild auf/ab. Einstellungen, die das Bild neu aufbauen, gelten erst nach A oder Enter.

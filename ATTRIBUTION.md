@@ -1,6 +1,6 @@
 # Third-Party & Upstream Attribution
 
-**Cocaine 2** (© 2026 drbubaz for the changes) is a modified version of **Tequila v0.6.0** (`recompdev/tequila`, commit `520ac57`, GPL-3.0-or-later), changed on 2026-12-24. The changes are listed in [CHANGELOG.md](CHANGELOG.md). Its wordmark uses **UnifrakturCook** (SIL Open Font License 1.1, see `launcher/src/fonts/unifrakturcook-OFL.txt`). The text below is Tequila's.
+**Cocaine 2** (© 2026 the Cocaine project for the changes) is a modified version of **Tequila v0.6.0** (`recompdev/tequila`, commit `520ac57`, GPL-3.0-or-later), changed on 2026-12-24. The changes are listed in [CHANGELOG.md](CHANGELOG.md). Its wordmark uses **UnifrakturCook** (SIL Open Font License 1.1, see `launcher/src/fonts/unifrakturcook-OFL.txt`). The text below is Tequila's.
 
 Tequila is free and open-source software distributed under the GNU General Public License v3.0 or later ([LICENSE](LICENSE)).
 In addition to Tequila's own development (**recompdev**, **Xmarc**), Tequila builds upon and adapts code and fixes from the following upstream open-source projects and community contributors:
