@@ -4,7 +4,7 @@
 
 **GTA VI auf dem PC spielen, abgestimmt auf RTX-Laptops mit 8 GB VRAM**
 
-![Version](https://img.shields.io/badge/Version-2.0.2-b794ff?style=flat-square)
+![Version](https://img.shields.io/badge/Version-2.0.3-b794ff?style=flat-square)
 ![Plattform](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-5b3fa0?style=flat-square)
 ![Grafik](https://img.shields.io/badge/NVIDIA-RTX-5eead4?style=flat-square)
 ![Lizenz](https://img.shields.io/badge/Lizenz-GPL--3.0-33235c?style=flat-square)
@@ -54,7 +54,7 @@ Cocaine besteht aus einem Launcher und einer Kompatibilitätsschicht. Sie führt
 ## Installation
 
 > [!NOTE]
-> Version 2.0.2 ist noch in Erprobung. `cocaine-win64.zip` unter [Releases](https://github.com/drbubaz/Cocaine/releases/latest) ist das Paket für den Update-Knopf im Launcher. NVIDIA- und Microsoft-Dateien sind aus Lizenzgründen nicht enthalten. Bei einer Neuinstallation lädt sie der Launcher unter **Runtimes** von den Herstellern.
+> Cocaine ist noch in Erprobung. Das Paket `cocaine-win64.zip` liegt unter [Releases](https://github.com/Bddha0/Cocaine/releases). NVIDIA- und Microsoft-Dateien sind aus Lizenzgründen nicht enthalten, der Launcher lädt sie unter **Runtimes** von den Herstellern.
 
 1. Entpacke den Ordner `Cocaine-2` an einen eigenen Ort, zum Beispiel auf den Desktop. Nicht in den Spielordner und nicht in ein älteres Cocaine.
 2. Starte `cocaine-launcher.exe`. Die Datei ist nicht signiert, Windows SmartScreen kann deshalb warnen.
@@ -62,6 +62,12 @@ Cocaine besteht aus einem Launcher und einer Kompatibilitätsschicht. Sie führt
 4. Optional: Übernimm unter **PC-Einrichtung** deine Spielstände aus Cocaine 1.
 5. Setze auf **Spielen** das Profil **Laptop 2K**.
 6. Klicke auf **Shader vorbereiten** und danach auf **Spielen**. Der erste Start dauert länger.
+
+### Aktualisieren
+
+Klicke im Launcher oben rechts auf die Versionsnummer. Liegt unter [Releases](https://github.com/Bddha0/Cocaine/releases) eine neuere Version, erscheint **Aktualisieren und neu starten**. Der Launcher prüft das Paket per SHA-256. Spielstände, Mods, Einstellungen und Runtimes bleiben erhalten.
+
+Bis Version 2.0.2 musst du einmal von Hand aktualisieren.
 
 ## Laptop-Profile
 

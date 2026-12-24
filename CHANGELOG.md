@@ -1,5 +1,10 @@
 # Änderungen
 
+## 2.0.3 (2026-12-24)
+
+### Behoben
+- Der Update-Knopf sucht dort, wo die Versionen erscheinen: `Bddha0/Cocaine`. Er findet jetzt auch Versionen, die auf GitHub als Pre-Release markiert sind.
+
 ## 2.0.2 (2026-12-24)
 
 ### Neu

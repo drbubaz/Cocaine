@@ -23,7 +23,7 @@ use crate::{config::Config, process};
 pub const REPO: &str = match option_env!("COCAINE_UPDATE_REPO") {
     Some(r) => r,
     // Cocaine's own releases. The upstream project's must never replace this build.
-    None => "drbubaz/Cocaine",
+    None => "Bddha0/Cocaine",
 };
 
 /// Where releases are published when `COCAINE_UPDATE_REPO` is configured at build time.
@@ -39,9 +39,10 @@ impl Source {
         }
     }
 
-    fn latest_api(self) -> String {
+    /// The list, not `/latest`: that one leaves out releases marked as pre-release.
+    fn releases_api(self) -> String {
         match self {
-            Source::GitHub => format!("https://api.github.com/repos/{REPO}/releases/latest"),
+            Source::GitHub => format!("https://api.github.com/repos/{REPO}/releases?per_page=30"),
         }
     }
 
@@ -90,6 +91,8 @@ struct GitHubRelease {
     name: String,
     #[serde(default)]
     body: String,
+    #[serde(default)]
+    draft: bool,
     #[serde(default)]
     html_url: String,
     #[serde(default)]
@@ -298,7 +301,7 @@ pub fn check() -> Result<UpdateInfo> {
 fn check_source(source: Source) -> Result<UpdateInfo> {
     let client = http_client(Duration::from_secs(20))?;
     let response = client
-        .get(source.latest_api())
+        .get(source.releases_api())
         .header("Accept", "application/vnd.github+json")
         .header("X-GitHub-Api-Version", "2022-11-28")
         .send()
@@ -361,6 +364,16 @@ fn github_page_info(page: Response) -> Result<UpdateInfo> {
     })
 }
 
+/// The highest version with a package to install, pre-releases included. GitHub lists by date.
+fn newest_release(releases: Vec<GitHubRelease>) -> Option<GitHubRelease> {
+    releases
+        .into_iter()
+        .filter(|r| !r.draft && r.assets.iter().any(|a| a.name.eq_ignore_ascii_case(ASSET_NAME)))
+        .filter_map(|r| Some((parse_semver(&r.tag_name)?, r)))
+        .max_by(|a, b| a.0.cmp(&b.0))
+        .map(|(_, r)| r)
+}
+
 fn check_response(
     source: Source,
     response: Response,
@@ -393,8 +406,9 @@ fn check_response(
     let body = response
         .text()
         .with_context(|| format!("Reading the {name} release response"))?;
-    let release: GitHubRelease = serde_json::from_str(&body)
+    let releases: Vec<GitHubRelease> = serde_json::from_str(&body)
         .with_context(|| format!("Parsing the {name} release metadata"))?;
+    let release = newest_release(releases).context("No Cocaine release has been published on GitHub yet.")?;
     let latest_version = release
         .tag_name
         .trim()
@@ -1065,10 +1079,27 @@ mod tests {
     }
     #[test]
     fn updates_come_from_cocaines_own_releases() {
-        assert_eq!(REPO, "drbubaz/Cocaine");
+        assert_eq!(REPO, "Bddha0/Cocaine");
         let missing: Response = http::Response::builder().status(404).body("").unwrap().into();
         let error = check_response(Source::GitHub, missing, || panic!("no fallback")).unwrap_err();
         assert!(error.to_string().contains("No Cocaine release"), "{error:#}");
+    }
+
+    #[test]
+    fn the_highest_version_with_a_package_wins() {
+        let release = |tag: &str, draft: bool, asset: &str| {
+            format!(r#"{{"tag_name":"{tag}","draft":{draft},"prerelease":true,"assets":[{{"name":"{asset}","browser_download_url":"https://github.com/z"}}]}}"#)
+        };
+        let list = [
+            release("v2.0.9", false, ASSET_NAME),
+            release("v2.0.10", false, ASSET_NAME),
+            release("v2.0.11", false, "other.zip"),
+            release("v2.0.12", true, ASSET_NAME),
+            release("test", false, ASSET_NAME),
+        ];
+        let parse = |body: &str| serde_json::from_str::<Vec<GitHubRelease>>(body).unwrap();
+        assert_eq!(newest_release(parse(&format!("[{}]", list.join(",")))).unwrap().tag_name, "v2.0.10");
+        assert!(newest_release(parse("[]")).is_none());
     }
 
     #[test]
@@ -1197,9 +1228,9 @@ mod tests {
     #[test]
     fn github_preserves_successful_metadata_and_unrelated_errors() {
         let no_page = || panic!("unexpected release fallback");
-        let body = r#"{"tag_name":"v99.1.2","body":"notes","assets":[
+        let body = r#"[{"tag_name":"v99.1.2","body":"notes","prerelease":true,"assets":[
             {"name":"cocaine-win64.zip","browser_download_url":"https://github.com/zip","size":42}
-        ]}"#;
+        ]}]"#;
         // The final request in the quota is still a successful API response.
         let api = http::Response::builder()
             .header("x-ratelimit-remaining", "0")

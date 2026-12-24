@@ -2519,7 +2519,7 @@ function drawSettingsTabContent(): void {
       </div>
       <div class="adv-section about-section" id="about-cocaine">
         <h3 class="adv-section-title">About</h3>
-        <p class="about-line">Cocaine v${esc(boot?.appVersion || '2.0.2')} · © 2026 drbubaz</p>
+        <p class="about-line">Cocaine v${esc(boot?.appVersion || '2.0.3')} · © 2026 drbubaz</p>
         <p class="about-credit">Free software under GPL-3.0-or-later, without any warranty. You may share and change it under the same licence.</p>
         <p class="about-credit">Contains modified open-source code by others. Origin, authors and licences: ATTRIBUTION.md and LICENSE beside the launcher.</p>
       </div>`

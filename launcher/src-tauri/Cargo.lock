@@ -370,7 +370,7 @@ dependencies = [
 
 [[package]]
 name = "cocaine-launcher"
-version = "2.0.2"
+version = "2.0.3"
 dependencies = [
  "anyhow",
  "larp-modman",
@@ -1844,7 +1844,7 @@ dependencies = [
 
 [[package]]
 name = "larp-modman"
-version = "2.0.2"
+version = "2.0.3"
 
 [[package]]
 name = "libappindicator"
