@@ -1,0 +1,5 @@
+# User dword for packed offsets, then t register, table, entry, maximum bytes
+shift 6
+128 0 4 16
+129 1 0 56
+130 0 7 16

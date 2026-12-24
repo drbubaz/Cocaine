@@ -1,0 +1,29 @@
+# Adapted from larp-more-better v0.6.3 (crates/larp-recomp), GPL-3.0-or-later.
+#
+# Unlike upstream, this crate does not depend on `larp-loader`: the loader
+# depends on it instead (`larp_loader::recomp`, `larp_loader::install_recomp`)
+# and hands it the title TLS index and its byte-verified `patch`, so the
+# binary reaches the crate without a new dependency of its own.
+[package]
+name = "larp-recomp"
+description = "Surgical Rust recompilation of hot Xbox title functions (descriptor tables, constant ring, memory, sync, render, culling, streaming)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tracing.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+blake3.workspace = true
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Memory",
+    "Win32_System_Threading",
+] }
+
+[lints]
+workspace = true

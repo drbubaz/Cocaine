@@ -1,0 +1,4 @@
+# User dword 7 packs the two raw-buffer shifts in bits 0-3.
+shift 7
+128 0 9 1560
+129 1 1 84

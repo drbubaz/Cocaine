@@ -1,0 +1,3 @@
+# The half-resolution UAV stays on t252 (entry 10 or 13).
+0 1 12 tex2d
+1 1 11 tex2d

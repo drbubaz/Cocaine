@@ -1,0 +1,6 @@
+# 1-DWORD descriptor-table UAVs for 922e1d0ee1e19a85 (u_reg table_root_slot entry shape)
+# u0 (table 0 entry 60) is the tile list, a typed-buffer UAV (RWBuffer<uint>, DXIL resource kind 10):
+# `bufu` so a missing entry binds an unsigned-integer null typed-buffer UAV (descriptor::host).
+0 0 60 bufu
+1 0 62 tex2d
+2 0 63 tex2d

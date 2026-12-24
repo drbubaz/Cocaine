@@ -1,0 +1,142 @@
+name	origin	default	area	files
+LARP_ABI_WIDE_LOADS	011	on	translator	crates/larp-shader/src/emit/bitcode.rs | crates/larp-shader/src/emit/bitcode/opt.rs | crates/larp-shader/src/lib.rs
+LARP_ADA_FEEDBACK	011	off	translator	crates/larp-shader/src/emit/bitcode/opt.rs | crates/larp-shader/src/lib.rs
+LARP_ARRAY_VIEWS	011	on	host	crates/larp-gpu/src/draw.rs | crates/larp-shader/src/lib.rs
+LARP_ASYNC_DEP_SCHED	011	on	host	crates/larp-gpu/src/queues.rs
+LARP_ASYNC_NARROW_DEPS	011	off	host	crates/larp-gpu/src/host.rs | crates/larp-gpu/src/pipeline/manifest.rs
+LARP_BINDLESS_WIDE	011	on	translator	crates/larp-shader/src/emit/bitcode/opt.rs | crates/larp-shader/src/lib.rs
+LARP_BOUNDED_ROOT_BYTES	011	off	translator	crates/larp-shader/src/emit/lower.rs | crates/larp-shader/src/lib.rs
+LARP_BUNDLE_RUNS	011	on	host	crates/larp-gpu/src/draw.rs | crates/larp-shader/src/lib.rs
+LARP_BUNDLE_SUBRANGES	011	on	host	crates/larp-gpu/src/draw.rs | crates/larp-shader/src/lib.rs
+LARP_BUNDLE_TABLE_SRVS	011	on	translator	crates/larp-shader/src/emit/abi.rs | crates/larp-shader/src/emit/lower.rs | crates/larp-shader/src/emit/mod.rs | crates/larp-shader/src/lib.rs
+LARP_CAPTURE_UHD_TARGETS	011	diagnostic/test	host	crates/larp-gpu/src/capture.rs | crates/larp-gpu/src/pipeline/manifest.rs | scripts/inspect-uhd-tiles.py
+LARP_CARD_TIMES_FILE	011	diagnostic/test	host	crates/larp-gpu/src/cardzones.rs
+LARP_COALESCE_LIST_BARRIERS	011	on	host	crates/larp-gpu/src/barriers.rs
+LARP_CREATED_SHADERS	011	diagnostic/test	translator	crates/larp-shader/tests/fog_tile_bounds.rs
+LARP_CUT_BATCH	011	on	host	crates/larp-gpu/src/lib.rs | crates/larp-shader/src/lib.rs
+LARP_CUT_PSO_PRELOAD	011	on	host	crates/larp-gpu/src/pipeline/make.rs | crates/larp-gpu/src/pipeline/manifest.rs
+LARP_CUT_TRACE	011	off	host	crates/larp-gpu/src/lib.rs | crates/larp-gpu/src/routewaits.rs | crates/larp-shader/src/lib.rs
+LARP_DIRTY_MIPS	011	on	host	crates/larp-gpu/src/texevents/versions.rs
+LARP_DISABLE_ECOQOS	011	on	hle/app	crates/larp-gpu/src/pipeline/manifest.rs | crates/larp-hle/src/modules/placement.rs
+LARP_EARLY_DEPTH_RECOVER	011	on	translator	crates/larp-shader/src/emit/shader.rs | crates/larp-shader/src/lib.rs
+LARP_EXACT_REFILLS	011	off	host	crates/larp-gpu/src/texevents/versions.rs
+LARP_EXACT_VIEW_ID	011	on	translator	crates/larp-shader/src/emit/bitcode/opt.rs | crates/larp-shader/src/lib.rs
+LARP_EXEC_CLEANUP	011	on	translator	crates/larp-shader/src/emit/bitcode/opt.rs | crates/larp-shader/src/lib.rs
+LARP_EXEC_EDGES	011	on	translator	crates/larp-shader/src/emit/bitcode/opt.rs | crates/larp-shader/src/lib.rs
+LARP_FENCE_PATHS	011	on	host	crates/larp-gpu/src/host.rs | crates/larp-shader/src/lib.rs
+LARP_FG_COMPACT	011	on	host	crates/larp-gpu/src/dlssfg.rs | crates/larp-shader/src/lib.rs
+LARP_FOG_TILE_BOUNDS	011	on	translator	crates/larp-shader/src/emit/by_hash.rs | crates/larp-shader/src/lib.rs
+LARP_FORWARD_RAW_LANES	011	on	translator	crates/larp-shader/src/emit/bitcode/opt.rs | crates/larp-shader/src/lib.rs
+LARP_FULL_VIEW_CLEAR	011	off	host	crates/larp-gpu/src/list.rs
+LARP_GFX_REG_OPT	011	on	translator	crates/larp-shader/src/emit/bitcode.rs | crates/larp-shader/src/emit/bitcode/opt.rs | crates/larp-shader/src/lib.rs
+LARP_GRAPH_CAPS	011	diagnostic/test	host	crates/larp-gpu/src/host.rs
+LARP_GRAPH_DIR	011	diagnostic/test	host	crates/larp-gpu/src/work_graph.rs
+LARP_GRAPH_SHADERS	011	diagnostic/test	host	crates/larp-gpu/src/work_graph.rs
+LARP_HALF_INDEX	011	on	translator	crates/larp-shader/src/emit/bitcode/opt.rs | crates/larp-shader/src/lib.rs
+LARP_INPUT_CASTS	011	on	translator	crates/larp-shader/src/emit/bitcode/opt.rs | crates/larp-shader/src/lib.rs
+LARP_JOINED_TABLES	011	on	translator	crates/larp-shader/src/emit/lower.rs | crates/larp-shader/src/lib.rs
+LARP_LIGHTING_GATES	011	on	translator	crates/larp-shader/src/emit/bitcode/opt/guarded.rs | crates/larp-shader/src/lib.rs
+LARP_LOCAL_INPUTS	011	on	translator	crates/larp-shader/src/emit/bitcode/opt.rs | crates/larp-shader/src/lib.rs
+LARP_LOCAL_LANE_READS	011	on	translator	crates/larp-shader/src/emit/lower.rs | crates/larp-shader/src/lib.rs
+LARP_LOOP_LIGHTING_GATES	011	on	translator	crates/larp-shader/src/emit/bitcode/opt/guarded.rs | crates/larp-shader/src/lib.rs
+LARP_MATERIAL_READS	011	on	translator	crates/larp-shader/src/emit/bitcode/opt.rs | crates/larp-shader/src/lib.rs
+LARP_MESH_THREAD_BOUNDS	011	on	translator	crates/larp-shader/src/emit/lower.rs | crates/larp-shader/src/lib.rs
+LARP_NEXTGEN_CODEGEN	011	on	translator	crates/larp-shader/src/emit/bitcode/opt.rs | crates/larp-shader/src/lib.rs
+LARP_OBJECT_DEDUP	011	on	host	crates/larp-gpu/src/texevents.rs | crates/larp-shader/src/lib.rs
+LARP_PACKED_SHIFTS	011	on	translator+host	crates/larp-gpu/src/shader_cache.rs | crates/larp-shader/src/emit/lower.rs | crates/larp-shader/src/emit/mod.rs | crates/larp-shader/src/emit/shader.rs | crates/larp-shader/src/lib.rs
+LARP_PAIRED_SHADOWS	011	on	translator	crates/larp-shader/src/lib.rs
+LARP_PASS_METADATA	011	off	translator+host	crates/larp-gpu/src/pipeline/host.rs | crates/larp-shader/src/emit/shader.rs | crates/larp-shader/src/lib.rs
+LARP_PINGPONG_EXCHANGE	011	on	translator	crates/larp-shader/src/emit/lower.rs
+LARP_PIXEL_WAVE_SKIP	011	off	translator	crates/larp-shader/src/emit/bitcode/opt/guarded.rs | crates/larp-shader/src/lib.rs
+LARP_PIX_MARKERS	011	diagnostic/test	host	crates/larp-gpu/src/cardzones.rs | crates/larp-gpu/src/pipeline/manifest.rs | crates/larp-gpu/src/pix.rs
+LARP_PLANE_RANGES	011	on	host	crates/larp-gpu/src/host.rs | crates/larp-shader/src/lib.rs
+LARP_POOL_COMPACT	011	on	host	crates/larp-gpu/src/poolheap.rs | crates/larp-shader/src/lib.rs
+LARP_POOL_PACK	011	on	host	crates/larp-gpu/src/poolheap.rs | crates/larp-shader/src/lib.rs
+LARP_PROMOTE_CBVS	011	on	translator+host	crates/larp-gpu/src/shader_cache.rs | crates/larp-shader/src/emit/lower.rs | crates/larp-shader/src/emit/shader.rs | crates/larp-shader/src/lib.rs
+LARP_PROMOTE_SAMPLERS	011	on	translator	crates/larp-shader/src/emit/abi.rs | crates/larp-shader/src/emit/lower.rs | crates/larp-shader/src/emit/mod.rs | crates/larp-shader/src/lib.rs
+LARP_PROMOTE_SRVS	011	on	translator+host	crates/larp-gpu/src/shader_cache.rs | crates/larp-shader/src/emit/lower.rs | crates/larp-shader/src/emit/shader.rs | crates/larp-shader/src/lib.rs
+LARP_PROMOTE_TABLE_SRVS	011	on	translator	crates/larp-shader/src/emit/lower.rs | crates/larp-shader/src/lib.rs
+LARP_PROMOTE_TABLE_UAVS	011	on	translator	crates/larp-shader/src/emit/abi.rs | crates/larp-shader/src/emit/lower.rs | crates/larp-shader/src/emit/mod.rs | crates/larp-shader/src/lib.rs
+LARP_PSO_WAKE	011	diagnostic/test	registry-only	crates/larp-shader/src/lib.rs
+LARP_QUEUE_RANGES	011	on	host	crates/larp-gpu/src/host.rs | crates/larp-shader/src/lib.rs
+LARP_RECORD_SHOT	011	diagnostic/test	host	crates/larp-gpu/src/passrec.rs | crates/larp-gpu/src/pipeline/manifest.rs | scripts/inspect-sun-tiles.py
+LARP_RECT_GRAPH	011	off	host	crates/larp-gpu/src/work_graph.rs
+LARP_RECT_VERSIONS	011	off	host	crates/larp-gpu/src/primitive.rs
+LARP_REMATERIALIZE	011	on	translator	crates/larp-shader/src/emit/bitcode/opt.rs | crates/larp-shader/src/lib.rs
+LARP_REPLAY_CAPTURE	011	diagnostic/test	host	apps/larp/src/main.rs | crates/larp-gpu/src/draw.rs | crates/larp-gpu/src/pipeline/manifest.rs | crates/larp-gpu/src/replay.rs
+LARP_REPLAY_FRAME	011	diagnostic/test	host	crates/larp-gpu/src/pipeline/manifest.rs | crates/larp-gpu/src/replay.rs
+LARP_REPLAY_HASH	011	diagnostic/test	host	crates/larp-gpu/src/pipeline/manifest.rs | crates/larp-gpu/src/replay.rs
+LARP_REPLAY_MAX	011	diagnostic/test	host	crates/larp-gpu/src/pipeline/manifest.rs | crates/larp-gpu/src/replay.rs
+LARP_RESIDENT_RESERVE	011	off	host	crates/larp-gpu/src/cardmem.rs
+LARP_RESIDENT_TABLES	011	off	host	crates/larp-gpu/src/resident_words.rs
+LARP_ROOT_BUDGET_GUARD	011	on	translator+host	crates/larp-gpu/src/pipeline.rs | crates/larp-gpu/src/pipeline/host.rs | crates/larp-shader/src/emit/lower.rs | crates/larp-shader/src/emit/mod.rs | crates/larp-shader/src/lib.rs
+LARP_SCHED_LOADS	011	on	translator	crates/larp-shader/src/emit/bitcode/opt.rs | crates/larp-shader/src/lib.rs
+LARP_SHADER_PROFILES	011	diagnostic/test	translator	crates/larp-shader/src/emit/by_hash.rs
+LARP_SHADER_SPECIALIZE	011	off	translator+host	crates/larp-gpu/src/draw.rs | crates/larp-gpu/src/pipeline.rs | crates/larp-gpu/src/pipeline/host.rs | crates/larp-gpu/src/pipeline/spec.rs | crates/larp-gpu/src/shader_cache.rs | crates/larp-shader/src/emit/bitcode/opt.rs | crates/larp-shader/src/emit/lower.rs
+LARP_SHADER_SPECIALIZE_MAX	011	diagnostic/test	host	crates/larp-gpu/src/pipeline/spec.rs
+LARP_SHADER_SPECIALIZE_VARIANTS	011	diagnostic/test	host	crates/larp-gpu/src/pipeline/spec.rs | crates/larp-shader/src/lib.rs
+LARP_SHADOW_CS_RELIEF	011	on	translator	crates/larp-shader/src/emit/bitcode/opt.rs | crates/larp-shader/src/lib.rs
+LARP_SHADOW_PAD_ELIDE	011	on	host	crates/larp-gpu/src/host.rs | crates/larp-gpu/src/pipeline/manifest.rs
+LARP_SHADOW_SPLIT_MATH	011	off	translator	crates/larp-shader/src/emit/by_hash.rs | crates/larp-shader/src/emit/lower.rs | crates/larp-shader/src/lib.rs
+LARP_SPARSE_SLICE	011	on	host	crates/larp-gpu/src/sparse.rs | crates/larp-shader/src/lib.rs
+LARP_STAGE_WEIGHTS	011	on	translator	crates/larp-shader/src/emit/lower.rs | crates/larp-shader/src/lib.rs
+LARP_SUN_CLASSIFIER_UINT	011	off	translator	crates/larp-shader/src/emit/by_hash.rs | crates/larp-shader/src/lib.rs
+LARP_SUSTAINED	011	diagnostic/test	host	crates/larp-gpu/src/sustained.rs
+LARP_TEXTURE_AHEAD	011	off	host	crates/larp-gpu/src/texevents.rs
+LARP_THIN_CRITICAL	011	diagnostic/test	registry-only	crates/larp-gpu/src/pipeline/manifest.rs
+LARP_TRANSITION_RUNS	011	on	host	crates/larp-gpu/src/barriers.rs | crates/larp-shader/src/lib.rs
+LARP_TWIN_SCRATCH	011	off	host	crates/larp-gpu/src/resource.rs | crates/larp-shader/src/lib.rs
+LARP_TWIN_STRIPS	011	on	host	crates/larp-gpu/src/host.rs | crates/larp-shader/src/lib.rs
+LARP_TWIN_VERSIONING	011	on	host	crates/larp-gpu/src/host.rs | crates/larp-gpu/src/pipeline/manifest.rs
+LARP_UHD_PACK	011	on	host	crates/larp-gpu/src/pipeline/manifest.rs | crates/larp-gpu/src/poolheap.rs
+LARP_UHD_STRICT	011	on	host	crates/larp-gpu/src/pipeline/make.rs | crates/larp-gpu/src/pipeline/manifest.rs
+LARP_UNIFIED_ABI_PLANNER	011	on	translator	crates/larp-shader/src/emit/abi.rs | crates/larp-shader/src/emit/lower.rs | crates/larp-shader/src/lib.rs
+LARP_UPLOAD_TAILS	011	on	host	crates/larp-gpu/src/staging.rs | crates/larp-shader/src/lib.rs
+LARP_VALIDATE_MS	011	diagnostic/test	host	crates/larp-gpu/src/pipeline/make.rs
+LARP_VALIDATE_PS	011	diagnostic/test	host	crates/larp-gpu/src/pipeline/make.rs
+LARP_VALIDATE_STAGES	011	diagnostic/test	host	crates/larp-gpu/src/pipeline/make.rs
+LARP_VRAM_TRIM	011	on	host	crates/larp-gpu/src/cardmem.rs | crates/larp-shader/src/lib.rs
+LARP_WARM_SIBLINGS	011	on	host	crates/larp-gpu/src/pipeline/make.rs | crates/larp-gpu/src/pipeline/manifest.rs
+LARP_WAVE32_INTRINSICS	011	on	translator	crates/larp-shader/src/emit/bitcode/opt.rs | crates/larp-shader/src/lib.rs
+LARP_WAVE_FAST_SKIP	011	on	translator	crates/larp-shader/src/emit/bitcode/opt/guarded.rs | crates/larp-shader/src/lib.rs
+LARP_WAVE_UNIFORM_OPT	011	on	translator	crates/larp-shader/src/emit/bitcode.rs | crates/larp-shader/src/emit/bitcode/opt.rs | crates/larp-shader/src/lib.rs
+LARP_PRESENT_INTERVALS	prod-dev	off	host	crates/larp-gpu/src/lib.rs | crates/larp-gpu/src/pipeline/manifest.rs | crates/larp-gpu/src/routewaits.rs
+LARP_BARRIER_BATCH	cove	off	host	crates/larp-gpu/src/barriers.rs | crates/larp-gpu/src/pipeline/manifest.rs
+LARP_BIND_CLOCK	cove	off	host	crates/larp-gpu/src/bindclock.rs | crates/larp-gpu/src/draw.rs | crates/larp-gpu/src/indirectwarm.rs | crates/larp-gpu/src/pipeline/manifest.rs | crates/larp-gpu/src/resource.rs
+LARP_BUS_TRACE	cove	off	host	crates/larp-gpu/src/host.rs | crates/larp-gpu/src/pipeline/manifest.rs | crates/larp-gpu/src/shadow/objdelta.rs
+LARP_CAPTURE_ROUTE_EVERY	cove	off	host	crates/larp-gpu/src/capture.rs | crates/larp-gpu/src/pipeline/manifest.rs
+LARP_DETILE_BATCH	cove	off	host	crates/larp-gpu/src/detile_gpu/batch.rs | crates/larp-gpu/src/pipeline/manifest.rs
+LARP_DIRECT_SLABS	cove	off	host	crates/larp-gpu/src/ownedslab.rs | crates/larp-gpu/src/pipeline/manifest.rs | crates/larp-gpu/src/private_uav.rs
+LARP_DISPLAY_TRACE	cove	off	host	crates/larp-gpu/src/cadence.rs | crates/larp-gpu/src/pipeline/manifest.rs
+LARP_DRAWN_LEDGER	cove	off	host	crates/larp-gpu/src/pipeline.rs | crates/larp-gpu/src/pipeline/created.rs | crates/larp-gpu/src/pipeline/make.rs | crates/larp-gpu/src/pipeline/manifest.rs
+LARP_DSTORAGE_POOL	cove	off	hle/app	crates/larp-gpu/src/pipeline/manifest.rs | crates/larp-hle/src/modules/dstorage.rs | crates/larp-hle/src/modules/dstorage/inflate_cache.rs
+LARP_FRAMEHEAP_PROBE	cove	off	hle/app	apps/larp/src/frameheap_probe.rs | apps/larp/src/heap_events.rs | apps/larp/src/hooks.rs | apps/larp/src/run.rs | crates/larp-gpu/src/pipeline/manifest.rs | crates/larp-loader/src/crash.rs
+LARP_HDR_ALIAS_GUARD	cove	off	host	crates/larp-gpu/src/pipeline/manifest.rs | crates/larp-gpu/src/poolheap.rs
+LARP_HEAP_PICKS_BULK	cove	off	host	crates/larp-gpu/src/draw.rs | crates/larp-gpu/src/pipeline/manifest.rs | scripts/gameplay_suite.py
+LARP_HEAP_SCAN_FAST	cove	off	host	crates/larp-gpu/src/descriptor/host.rs | crates/larp-gpu/src/draw.rs | crates/larp-gpu/src/pipeline/manifest.rs | scripts/test_gameplay_spikes.py
+LARP_HEAP_SCAN_ONCE	cove	off	host	crates/larp-gpu/src/draw.rs | crates/larp-gpu/src/pipeline/manifest.rs
+LARP_HEAP_SCAN_SHADOW_CACHE	cove	off	host	crates/larp-gpu/src/descriptor/host.rs | crates/larp-gpu/src/draw.rs | crates/larp-gpu/src/pipeline/manifest.rs | crates/larp-gpu/src/shadow/scan_cache.rs | scripts/gameplay_families.py
+LARP_INDIRECT_WARM	cove	off	host	crates/larp-gpu/src/bindclock.rs | crates/larp-gpu/src/draw.rs | crates/larp-gpu/src/heaps.rs | crates/larp-gpu/src/host.rs | crates/larp-gpu/src/indirectwarm.rs | crates/larp-gpu/src/pipeline/manifest.rs
+LARP_MIPS_PRERECORD	cove	off	host	crates/larp-gpu/src/host.rs | crates/larp-gpu/src/mips.rs | crates/larp-gpu/src/mips_prerecord.rs | crates/larp-gpu/src/pipeline/manifest.rs | scripts/gameplay_families.py
+LARP_OBJECT_DELTA	cove	off	host	crates/larp-gpu/src/pipeline/manifest.rs | crates/larp-gpu/src/shadow.rs | crates/larp-gpu/src/shadow/objdelta.rs
+LARP_OBJECT_REPEAT_AUDIT	cove	off	host	crates/larp-gpu/src/lib.rs | crates/larp-gpu/src/pipeline/manifest.rs | crates/larp-gpu/src/shadow.rs | crates/larp-gpu/src/shadow/objrepeat.rs
+LARP_PRELOAD_GBUFFER	cove	off	host	crates/larp-gpu/src/pipeline/make/geometry.rs | crates/larp-gpu/src/pipeline/manifest.rs
+LARP_PRELOAD_HISTORY	cove	off	host	crates/larp-gpu/src/pipeline/created.rs | crates/larp-gpu/src/pipeline/manifest.rs
+LARP_PREP_BURST_OPT	cove	off	host	crates/larp-gpu/src/host.rs | crates/larp-gpu/src/lib.rs | crates/larp-gpu/src/mips.rs | crates/larp-gpu/src/pipeline/manifest.rs | crates/larp-gpu/src/texevents.rs
+LARP_PREP_SPLIT	cove	off	host	crates/larp-gpu/src/host.rs | crates/larp-gpu/src/lib.rs | crates/larp-gpu/src/mipclock.rs | crates/larp-gpu/src/mips_prerecord.rs | crates/larp-gpu/src/pipeline/manifest.rs | crates/larp-gpu/src/queue.rs | crates/larp-gpu/src/submitzones.rs
+LARP_PREP_STAGES	cove	off	host	crates/larp-gpu/src/host.rs | crates/larp-gpu/src/lib.rs | crates/larp-gpu/src/pipeline/manifest.rs | crates/larp-gpu/src/submitzones.rs
+LARP_PRESENT_CADENCE	cove	off	host	crates/larp-gpu/src/cadence.rs | crates/larp-gpu/src/pipeline/manifest.rs
+LARP_PRESENT_PLANE_HOLD	cove	off	host	crates/larp-gpu/src/host.rs | crates/larp-gpu/src/pipeline/manifest.rs
+LARP_PRIVATE_UAV_PAGES	cove	off	host	crates/larp-gpu/src/pipeline/manifest.rs | crates/larp-gpu/src/private_uav.rs
+LARP_PSO_BIND_HOLDER	cove	off	host	crates/larp-gpu/src/pipeline/compiler_guard.rs | crates/larp-gpu/src/pipeline/holder.rs | crates/larp-gpu/src/pipeline/host.rs | crates/larp-gpu/src/pipeline/make/prebind.rs | crates/larp-gpu/src/pipeline/manifest.rs | crates/larp-gpu/src/pipeline/spec.rs
+LARP_RECYCLE_STATE	cove	off	host	crates/larp-gpu/src/draw.rs | crates/larp-gpu/src/list/storage.rs | crates/larp-gpu/src/pipeline/manifest.rs | scripts/gameplay_spikes.py
+LARP_RESET_TRACE_US	cove	off	host	crates/larp-gpu/src/list/storage.rs | crates/larp-gpu/src/pipeline/manifest.rs
+LARP_ROUTE_END_DIR	cove	off	host	crates/larp-gpu/src/capture.rs | crates/larp-gpu/src/pipeline/manifest.rs
+LARP_ROUTE_END_WINDOW	cove	off	host	crates/larp-gpu/src/capture.rs | crates/larp-gpu/src/pipeline/manifest.rs
+LARP_ROUTE_GUIDE	cove	off	host	crates/larp-gpu/src/capture.rs | crates/larp-gpu/src/pipeline/manifest.rs | crates/larp-hle/src/modules/gameinput/script/guide.rs | scripts/gameplay_spikes.py
+LARP_ROUTE_WAITS	cove	off	host	crates/larp-gpu/src/host.rs | crates/larp-gpu/src/pipeline/manifest.rs | crates/larp-gpu/src/residency.rs | crates/larp-gpu/src/routewaits.rs | scripts/test_gameplay_spikes.py
+LARP_SHORELINE_AUDIT	cove	off	host	crates/larp-gpu/src/pipeline/manifest.rs | crates/larp-gpu/src/poolheap.rs
+LARP_TEXTURE_CREATION_BATCH	cove	off	host	crates/larp-gpu/src/pipeline/manifest.rs | crates/larp-gpu/src/resource.rs
+LARP_THIN_CRITICAL_BOOST	cove	off	host	crates/larp-gpu/src/list/thin.rs | crates/larp-gpu/src/pipeline/manifest.rs | scripts/gameplay_families.py
+LARP_TRACY_CPU_ONLY	cove	off	host	crates/larp-gpu/src/cardzones.rs | crates/larp-gpu/src/mips_prerecord.rs | crates/larp-gpu/src/pipeline/manifest.rs
+LARP_TWIN_COLOUR_PAGES	cove	off	host	crates/larp-gpu/src/pipeline/manifest.rs | crates/larp-gpu/src/private_uav.rs

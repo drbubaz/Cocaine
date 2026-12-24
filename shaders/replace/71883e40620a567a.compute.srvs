@@ -1,0 +1,5 @@
+# t register, root table, entry, byte extent
+shift 11
+128 0 22 16
+129 1 1 96
+130 0 34 16

@@ -1,0 +1,12 @@
+# Byte biases occupy the high twenty bits of user word 18.
+shift 18
+0 0 60 raw
+1 0 0 raw
+2 0 48 raw
+3 0 15 raw
+4 0 63 raw
+5 0 28 raw
+6 0 53 raw
+7 1 4 raw
+8 0 38 raw
+9 1 2 raw

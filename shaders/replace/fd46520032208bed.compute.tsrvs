@@ -1,0 +1,4 @@
+# 1-DWORD descriptor-table SRVs for fd46520032208bed (t_reg table_root_slot entry shape)
+0 1 0 tex2d
+1 1 1 tex2d
+2 1 2 tex2d

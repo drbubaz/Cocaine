@@ -1,0 +1,9 @@
+# Native root SRVs for 7c1419b5888b6d38 (shift <ud_dword>, then <t_reg> <table_slot> <entry> <max_bytes>)
+# ud[1].z holds packed 2-bit 4-byte alignment biases starting at t128.
+shift 6
+128 0 9 1780
+129 0 8 2008
+130 0 6 16
+131 0 11 244
+132 1 2 76
+133 1 0 284

@@ -1,0 +1,7 @@
+# Native root SRVs for d9fcb8a4425fc59b (shift <ud_dword>, then <t_reg> <table_slot> <entry> <max_bytes>),
+# as the translation promotes them; t<128+k>'s raw shift is in bits 2k..2k+1 of user-data dword 18
+shift 18
+128 0 55 1572
+129 0 50 632
+130 0 79 28
+131 1 4 76

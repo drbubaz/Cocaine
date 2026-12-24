@@ -1,0 +1,5 @@
+# 1-DWORD descriptor-table UAVs for 8cb27ccf2d50c606 (u_reg table_root_slot entry shape).
+# u0-u2 are the tile's state, packed radiance and frame count: typed RWBuffer<float4> (kind 10).
+0 1 10 buf
+1 1 11 buf
+2 1 12 buf

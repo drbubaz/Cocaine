@@ -1,0 +1,11 @@
+# 1-DWORD descriptor-table UAVs for 7c1419b5888b6d38 (u_reg table_root_slot entry shape)
+0 1 11 tex3d
+1 1 12 tex3d
+2 1 9 tex2d
+3 1 10 tex2d
+4 1 13 tex2d
+5 1 14 tex2d
+6 1 15 tex2d
+7 1 16 tex2d
+8 1 17 tex2d
+9 1 18 tex2d
