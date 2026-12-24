@@ -1,5 +1,14 @@
 # Änderungen
 
+## 2.0.1 (2026-12-24)
+
+### Behoben
+- Beim Übernehmen aus Cocaine 1 oder VODKA kommen jetzt auch die Mods mit, samt Unterordnern und zugehörigen Dateien. Vorhandene Mods werden nie überschrieben.
+- Übernommene Spielstände ersetzen die hiesigen, statt sich mit ihnen zu vermischen. Bisher konnte ein neu begonnenes Spiel den alten Stand verdecken. Der ersetzte Stand bleibt als Sicherung und lässt sich im Launcher zurückholen.
+- Angeboten wird das Profil mit dem zuletzt gespielten Stand, nicht mehr einfach der Ordner namens „Cocaine“.
+- Ein unlesbarer Wert in der alten Konfiguration verhindert die Übernahme nicht mehr.
+- Mods in Unterordnern von `mods` werden geladen und im Launcher angezeigt, wie in Cocaine 1.
+
 ## 2.0.0 (2026-12-24)
 
 ### Neu

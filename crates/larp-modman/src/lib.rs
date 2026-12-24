@@ -1,11 +1,12 @@
-//! Tequila's mods folder: what is in it, and the few file moves that manage it.
+//! Cocaine's mods folder: what is in it, and the few file moves that manage it.
 //! The engine, the launcher and `cocaine-mods` all go through this crate, so
 //! they agree on what is enabled and in what order. It loads nothing: that is
 //! the engine's `mods.rs`.
 //!
 //! Inside `mods\` beside `cocaine.exe`:
 //!
-//! - `*.dll`, `*.asi`: enabled mods.
+//! - `*.dll`, `*.asi`: enabled mods, also in subfolders (`mods\Name\Name.dll`),
+//!   as Cocaine 1 loads them.
 //! - `disabled\`: disabled mods, never loaded.
 //! - `removed\`: removed mods, kept so that a removal can be undone.
 //! - `load-order.txt`: optional, one file name per line, first loads first.
@@ -13,8 +14,8 @@
 //! - `all-off.txt`: while it exists, no mod is loaded. (Not named `DISABLED`:
 //!   Windows ignores case, so that would be the `disabled\` folder.)
 //!
-//! Only `.dll` and `.asi` files directly in `mods\` and `mods\disabled\` are
-//! ever moved, and nothing is deleted except the marker and temporary files.
+//! Only `.dll` and `.asi` files are ever moved, a mod in a subfolder to the same
+//! subfolder of `disabled\`, and nothing is deleted except the marker and temporary files.
 //! Every change is refused for a `mods\` folder inside the game folder.
 
 use std::collections::HashSet;
@@ -164,6 +165,38 @@ pub fn mod_files(folder: &Path) -> io::Result<Vec<PathBuf>> {
         .collect())
 }
 
+/// How deep subfolders of a mods folder are read.
+const MAX_DEPTH: usize = 16;
+
+/// The mod files in `folder` and its subfolders, in no particular order, without
+/// what is in its `disabled\` and `removed\`. Links to folders are not followed.
+pub fn all_mod_files(folder: &Path) -> io::Result<Vec<PathBuf>> {
+    let mut files = mod_files(folder)?;
+    let mut pending = subfolders(folder, 1);
+    while let Some((dir, depth)) = pending.pop() {
+        files.extend(mod_files(&dir).unwrap_or_default());
+        pending.extend(subfolders(&dir, depth + 1));
+    }
+    Ok(files)
+}
+
+fn subfolders(folder: &Path, depth: usize) -> Vec<(PathBuf, usize)> {
+    if depth > MAX_DEPTH {
+        return Vec::new();
+    }
+    fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+        .filter(|entry| {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            depth > 1 || !(same_name(&name, DISABLED_DIR) || same_name(&name, REMOVED_DIR))
+        })
+        .map(|entry| (entry.path(), depth))
+        .collect()
+}
+
 /// The names listed in the text of a `load-order.txt`: blank lines and lines
 /// starting with `#` are skipped, and of a repeated name (in any case) the
 /// first counts.
@@ -212,9 +245,9 @@ pub fn apply_order(order: &[String], files: &mut [PathBuf]) {
 
 /// The mods of `dir`: the enabled ones in load order, then the disabled ones.
 pub fn list(dir: &Path) -> io::Result<Vec<ModEntry>> {
-    let mut enabled = mod_files(dir)?;
+    let mut enabled = all_mod_files(dir)?;
     apply_order(&read_order(dir), &mut enabled);
-    let mut disabled = mod_files(&dir.join(DISABLED_DIR))?;
+    let mut disabled = all_mod_files(&dir.join(DISABLED_DIR))?;
     disabled.sort();
     let entry = |path: PathBuf, position: Option<usize>| {
         mod_kind(&path).map(|kind| ModEntry {
@@ -251,8 +284,12 @@ pub fn set_enabled(dir: &Path, name: &str, enabled: bool) -> io::Result<()> {
             format!("{name} is both enabled and disabled; remove it, then add the copy you want"),
         )),
         (Some(source), None) => {
-            fs::create_dir_all(to)?;
-            fs::rename(&source, to.join(file_name(&source)))
+            // A mod in a subfolder keeps it, so that it finds its own files again.
+            let target = to.join(source.strip_prefix(from).unwrap_or(&source));
+            if let Some(parent) = target.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            fs::rename(&source, target)
         }
         (None, Some(_)) => Ok(()),
         (None, None) => Err(not_found(name)),
@@ -343,7 +380,7 @@ pub fn set_position(dir: &Path, name: &str, position: usize) -> io::Result<()> {
     }
     let text = order_text(dir)?;
     let old_order = parse_order(&text);
-    let mut files = mod_files(dir)?;
+    let mut files = all_mod_files(dir)?;
     apply_order(&old_order, &mut files);
     let mut names: Vec<String> = files.iter().map(|path| file_name(path)).collect();
     let from = names
@@ -469,9 +506,12 @@ fn windows_reserved(name: &str) -> bool {
         || numbered("LPT")
 }
 
-/// The mod file of `folder` called `name`, in any case.
+/// The mod file of `folder` or its subfolders called `name`, in any case; the
+/// one nearest to `folder` when there are several.
 fn find(folder: &Path, name: &str) -> io::Result<Option<PathBuf>> {
-    Ok(mod_files(folder)?
+    let mut files = all_mod_files(folder)?;
+    files.sort_by_key(|path| (path.components().count(), path.clone()));
+    Ok(files
         .into_iter()
         .find(|path| same_name(&file_name(path), name)))
 }

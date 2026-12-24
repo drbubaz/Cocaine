@@ -498,10 +498,10 @@ async fn import_saves(state: State<'_, Launcher>, source: PathBuf, data_dir: Pat
 #[tauri::command]
 fn inspect_vodka_profile(
     state: State<'_, Launcher>,
-    data_dir: PathBuf,
+    config: Config,
     custom_dir: Option<PathBuf>,
 ) -> migrate::VodkaProfilePreview {
-    migrate::inspect_vodka_profile(&state.base, &data_dir, custom_dir.as_deref())
+    migrate::inspect_vodka_profile(&state.base, &config, custom_dir.as_deref())
 }
 
 #[tauri::command]

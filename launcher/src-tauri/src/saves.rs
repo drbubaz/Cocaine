@@ -37,7 +37,7 @@ pub struct UniversalSaveSource {
 
 #[derive(Serialize)]
 pub struct Backup {
-    name: String,
+    pub(crate) name: String,
     #[serde(flatten)]
     stats: Stats,
 }

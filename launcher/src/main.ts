@@ -2519,7 +2519,7 @@ function drawSettingsTabContent(): void {
       </div>
       <div class="adv-section about-section" id="about-cocaine">
         <h3 class="adv-section-title">About</h3>
-        <p class="about-line">Cocaine v${esc(boot?.appVersion || '2.0.0')} · © 2026 drbubaz</p>
+        <p class="about-line">Cocaine v${esc(boot?.appVersion || '2.0.1')} · © 2026 drbubaz</p>
         <p class="about-credit">Free software under GPL-3.0-or-later, without any warranty. You may share and change it under the same licence.</p>
         <p class="about-credit">Contains modified open-source code by others. Origin, authors and licences: ATTRIBUTION.md and LICENSE beside the launcher.</p>
       </div>`
@@ -3951,6 +3951,7 @@ let vodkaPreview: VodkaProfilePreview | null = null
 let vodkaCustomDir: string | null = null
 let vodkaOptions: VodkaImportOptions = {
   saves: true,
+  mods: true,
   settings: true,
   bindings: true,
   launcherOptions: true,
@@ -3963,13 +3964,14 @@ let vodkaError: string | null = null
 async function refreshVodkaPreview(): Promise<void> {
   try {
     const preview = await invoke<VodkaProfilePreview>('inspect_vodka_profile', {
-      dataDir: config.paths.dataDir,
+      config,
       customDir: vodkaCustomDir,
     })
     vodkaPreview = preview
     if (!vodkaOptionsInit || vodkaCustomDir !== null) {
       vodkaOptions = {
         saves: preview.saveFiles > 0,
+        mods: preview.modNames.length > 0,
         settings: preview.hasSettingsIni,
         bindings: preview.hasBindingsIni,
         launcherOptions: preview.hasLauncherConfig,
@@ -4144,6 +4146,7 @@ function renderVodkaMigration(): string {
   const p = vodkaPreview
   const hasAny = Boolean(p?.found)
   const savesAvail = Boolean(p && p.saveFiles > 0)
+  const modsAvail = Boolean(p && p.modNames.length > 0)
   const settingsAvail = Boolean(p?.hasSettingsIni)
   const bindingsAvail = Boolean(p?.hasBindingsIni)
   const configAvail = Boolean(p?.hasLauncherConfig)
@@ -4153,6 +4156,7 @@ function renderVodkaMigration(): string {
     !vodkaImporting &&
     !setupBusy &&
     ((vodkaOptions.saves && savesAvail) ||
+      (vodkaOptions.mods && modsAvail) ||
       (vodkaOptions.settings && settingsAvail) ||
       (vodkaOptions.bindings && bindingsAvail) ||
       (vodkaOptions.launcherOptions && configAvail))
@@ -4162,6 +4166,11 @@ function renderVodkaMigration(): string {
     : savesAvail
       ? `${p.saveSlots > 0 ? `${p.saveSlots} story slot${p.saveSlots === 1 ? '' : 's'} · ` : ''}${p.saveFiles} file${p.saveFiles === 1 ? '' : 's'} (${formatBytes(p.saveBytes)})`
       : 'No save files detected'
+  const modsMeta = !p
+    ? 'Scanning…'
+    : modsAvail
+      ? p.modNames.slice(0, 3).join(', ') + (p.modNames.length > 3 ? ` +${p.modNames.length - 3}` : '')
+      : 'No mods found'
   const settingsMeta = !p
     ? 'Scanning…'
     : settingsAvail
@@ -4205,6 +4214,13 @@ function renderVodkaMigration(): string {
                 <span class="vodka-opt-meta">${esc(savesMeta)}</span>
               </span>
             </label>
+            <label class="vodka-opt-tile${modsAvail ? '' : ' is-disabled'}${vodkaOptions.mods && modsAvail ? ' is-checked' : ''}">
+              <input type="checkbox" data-vodka-opt="mods"${vodkaOptions.mods && modsAvail ? ' checked' : ''}${modsAvail && !vodkaImporting ? '' : ' disabled'}>
+              <span class="vodka-opt-copy">
+                <span class="vodka-opt-title">Mods</span>
+                <span class="vodka-opt-meta" title="${esc(p.modDirs.join('\n'))}">${esc(modsMeta)}</span>
+              </span>
+            </label>
             <label class="vodka-opt-tile${settingsAvail ? '' : ' is-disabled'}${vodkaOptions.settings && settingsAvail ? ' is-checked' : ''}">
               <input type="checkbox" data-vodka-opt="settings"${vodkaOptions.settings && settingsAvail ? ' checked' : ''}${settingsAvail && !vodkaImporting ? '' : ' disabled'}>
               <span class="vodka-opt-copy">
@@ -4230,7 +4246,7 @@ function renderVodkaMigration(): string {
           <div class="vodka-migrate-footer">
             <div class="vodka-safety-pill">
               <span class="dot ok"></span>
-              <span>Copy-only · Cocaine 1 files are never modified · Automatic backup created before writing</span>
+              <span>Copy-only · Cocaine 1 files are never modified · Saves here are replaced and kept as a backup</span>
             </div>
             <button type="button" class="btn primary" data-action="vodka-import"${canImport ? '' : ' disabled'}>
               ${vodkaImporting ? icons.refresh : icons.download}
@@ -4243,7 +4259,8 @@ function renderVodkaMigration(): string {
     : vodkaReport
       ? `<div class="vodka-report-banner is-ok">
           <strong>Imported ${vodkaReport.filesCopied} file${vodkaReport.filesCopied === 1 ? '' : 's'} from Cocaine 1</strong>
-          <span>${esc(vodkaReport.importedSections.join(' · '))}</span>
+          ${vodkaReport.importedSections.map(section => `<span>${esc(section)}</span>`).join('')}
+          ${vodkaReport.notes.map(note => `<span>${esc(note)}</span>`).join('')}
           <small>Cocaine backup saved to: <code>${esc(vodkaReport.backupPath)}</code></small>
         </div>`
       : ''
@@ -4620,7 +4637,7 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
         })
         config = report.config
         vodkaReport = report
-        await Promise.all([refreshSettings(), refreshBindings(), refreshReady()])
+        await Promise.all([refreshSettings(), refreshBindings(), refreshReady(), refreshMods(), refreshVodkaPreview()])
         updateChrome()
         setNotice(
           `Imported from Cocaine 1 (${report.filesCopied} file${report.filesCopied === 1 ? '' : 's'}). Backup saved in ${report.backupPath}.`,

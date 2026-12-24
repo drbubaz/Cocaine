@@ -456,7 +456,7 @@ impl Config {
     /// A file of another version, or one edited by hand, can hold values this build rejects. Each goes back to its
     /// default, so that one of them does not block every save and the Play button. Whether one did.
     /// (From VODKA v0.9.0 d601add, GPL-3.0-or-later.)
-    fn repair_values(&mut self) -> bool {
+    pub(crate) fn repair_values(&mut self) -> bool {
         let before = self.clone();
         let defaults = LaunchOptions::default();
         let launch = &mut self.launch;

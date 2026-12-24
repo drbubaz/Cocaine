@@ -1,5 +1,5 @@
 //! Native mods: every `.dll` and `.asi` in the `mods` folder beside
-//! `vodka.exe` (and in `LARP_MODS_DIR`, when set) is loaded before the title
+//! `cocaine.exe`, its subfolders included (and in `LARP_MODS_DIR`, when set), is loaded before the title
 //! starts. Ported from LarpCity's `apps/larp/src/mods.rs` (the `mods\`
 //! loader; its MFG Unlocker, `winmm.dll` and host-name parts are not part of
 //! this port). `LARP_NO_MODS=1` turns it off.
@@ -109,7 +109,7 @@ fn load_folders(folders: Vec<(Vec<String>, Vec<PathBuf>)>, mut load: impl FnMut(
             if !seen.insert(name) {
                 continue;
             }
-            if host.is_some() && has_ext(&path, "asi") {
+            if has_ext(&path, "asi") && host.as_ref().is_some_and(|host| host.parent() == path.parent()) {
                 waiting.push(path);
             } else if host.as_ref() == Some(&path) {
                 host_loaded = load_one(path, &mut event);
@@ -136,7 +136,7 @@ fn load_from(dirs: &[PathBuf], load: impl FnMut(&Path) -> Result<(), u32>, mut e
         event(ModEvent::Off(dir.join(larp_modman::OFF_MARKER)));
         return;
     }
-    let files_in = |dir: &Path| larp_modman::mod_files(dir).unwrap_or_default();
+    let files_in = |dir: &Path| larp_modman::all_mod_files(dir).unwrap_or_default();
     let folders = dirs.iter().map(|dir| (larp_modman::read_order(dir), files_in(dir))).collect();
     let (mut loaded, mut failed, mut left, mut disabled) = (0, 0, 0, 0);
     load_folders(folders, load, |e| {
@@ -534,6 +534,12 @@ mod tests {
         assert_eq!(
             events,
             vec![ModEvent::Failed("m/ViceHook.dll".into(), 126), ModEvent::Loaded("m/x.asi".into())]
+        );
+        // The host only knows the plugins in its own folder.
+        let events = run(vec![vec!["m/hook/ViceHook.dll", "m/x.asi"]], &[]);
+        assert_eq!(
+            events,
+            vec![ModEvent::Loaded("m/hook/ViceHook.dll".into()), ModEvent::Loaded("m/x.asi".into())]
         );
     }
 

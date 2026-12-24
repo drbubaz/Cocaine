@@ -96,12 +96,13 @@ fn lists_only_mods_with_kind_size_and_position() {
         vec![
             ("a.DLL", ModKind::Dll, 1, true, Some(1)),
             ("b.asi", ModKind::Asi, 5, true, Some(2)),
+            ("deep.dll", ModKind::Dll, 2, true, Some(3)),
             ("c.dll", ModKind::Dll, 3, false, None),
         ]
     );
-    assert_eq!(mods[2].path, temp.mods().join("disabled").join("c.dll"));
-    // The engine reads the top folder only, so disabled mods cannot load.
-    assert_eq!(mod_files(&temp.mods()).unwrap().len(), 2);
+    assert_eq!(mods[3].path, temp.mods().join("disabled").join("c.dll"));
+    // What the engine loads: disabled and removed mods are not among them.
+    assert_eq!(all_mod_files(&temp.mods()).unwrap().len(), 3);
 }
 
 #[test]
@@ -468,4 +469,21 @@ fn a_junction_elsewhere_is_still_allowed() {
     temp.file("mods/a.dll", "a");
     set_enabled(&dir, "a.dll", false).unwrap();
     assert!(temp.has("elsewhere/disabled/a.dll"));
+}
+
+#[test]
+fn a_mod_in_a_subfolder_is_managed_and_keeps_its_folder() {
+    let temp = Temp::new();
+    let dir = temp.mods();
+    fs::create_dir_all(dir.join("World")).unwrap();
+    fs::create_dir_all(dir.join("removed/Old")).unwrap();
+    fs::write(dir.join("World/World.dll"), b"mod").unwrap();
+    fs::write(dir.join("removed/Old/Old.dll"), b"mod").unwrap();
+    let names = |dir: &Path| list(dir).unwrap().into_iter().map(|m| (m.name, m.enabled)).collect::<Vec<_>>();
+    assert_eq!(names(&dir), [("World.dll".to_owned(), true)]);
+    set_enabled(&dir, "world.dll", false).unwrap();
+    assert!(dir.join("disabled/World/World.dll").is_file());
+    assert_eq!(names(&dir), [("World.dll".to_owned(), false)]);
+    set_enabled(&dir, "World.dll", true).unwrap();
+    assert!(dir.join("World/World.dll").is_file());
 }

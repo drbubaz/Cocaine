@@ -274,6 +274,7 @@ export interface SaveSource {
 
 export interface VodkaImportOptions {
   saves: boolean
+  mods: boolean
   settings: boolean
   bindings: boolean
   launcherOptions: boolean
@@ -288,6 +289,8 @@ export interface VodkaProfilePreview {
   saveSlots: number
   saveFiles: number
   saveBytes: number
+  modNames: string[]
+  modDirs: string[]
   hasSettingsIni: boolean
   hasBindingsIni: boolean
   bindingsPath: string | null
@@ -301,5 +304,6 @@ export interface VodkaImportReport {
   filesCopied: number
   backupPath: string
   importedSections: string[]
+  notes: string[]
   config: Config
 }

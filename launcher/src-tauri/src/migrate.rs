@@ -15,6 +15,8 @@ const DEFAULT_TITLE: &str = "7952987A";
 #[serde(rename_all = "camelCase")]
 pub struct VodkaImportOptions {
     pub saves: bool,
+    #[serde(default)]
+    pub mods: bool,
     pub settings: bool,
     pub bindings: bool,
     pub launcher_options: bool,
@@ -31,6 +33,8 @@ pub struct VodkaProfilePreview {
     pub save_slots: usize,
     pub save_files: usize,
     pub save_bytes: u64,
+    pub mod_names: Vec<String>,
+    pub mod_dirs: Vec<String>,
     pub has_settings_ini: bool,
     pub has_bindings_ini: bool,
     pub bindings_path: Option<PathBuf>,
@@ -46,57 +50,413 @@ pub struct VodkaImportReport {
     pub files_copied: u64,
     pub backup_path: PathBuf,
     pub imported_sections: Vec<String>,
+    /// What the player should know beside what was imported.
+    pub notes: Vec<String>,
     pub config: Config,
 }
 
-/// Default `%APPDATA%\app.skuza.vodka` profile folder (or `F:\UserData\vodka-launcher` if present).
-pub fn default_vodka_dir() -> Option<PathBuf> {
-    // The sister program Cocaine (VODKA base) keeps its profile in its own folder.
+/// The folders a Cocaine 1 or VODKA profile, or its mods, can be in.
+fn profile_roots() -> Vec<PathBuf> {
     let beside = env::current_exe().ok().and_then(|exe| exe.parent()?.parent().map(Path::to_path_buf));
     let desktop = env::var_os("USERPROFILE").map(|home| PathBuf::from(home).join("Desktop"));
-    for sister in [beside, desktop].into_iter().flatten().map(|dir| dir.join("Cocaine")) {
-        if sister.join("launcher-config.json").is_file() {
-            return Some(sister);
+    let mut roots = Vec::new();
+    for dir in [beside, desktop].into_iter().flatten() {
+        // The plain name first: it wins when nothing else tells two folders apart.
+        roots.push(dir.join("Cocaine"));
+        for port in folders_in(&dir).into_iter().filter(|dir| is_port_folder(dir)) {
+            let inner = folders_in(&port);
+            roots.push(port);
+            roots.extend(inner.into_iter().filter(|dir| {
+                dir.join("launcher-config.json").is_file() || dir.join("vodka.exe").is_file()
+            }));
         }
     }
-    let mut candidates = Vec::new();
-    if let Some(appdata) = env::var_os("APPDATA").map(PathBuf::from) {
-        candidates.push(appdata.join("app.skuza.vodka"));
+    let app_folder = |key: &str, name: &str| env::var_os(key).map(|dir| PathBuf::from(dir).join(name));
+    roots.extend(app_folder("APPDATA", "app.skuza.vodka"));
+    roots.extend(app_folder("LOCALAPPDATA", "COCAINE"));
+    roots.push(PathBuf::from("F:/UserData/vodka-launcher"));
+    let mut seen = std::collections::HashSet::new();
+    roots.retain(|dir| dir.is_dir() && seen.insert(canonical_or_owned(dir)));
+    roots
+}
+
+fn folders_in(dir: &Path) -> Vec<PathBuf> {
+    let mut found: Vec<PathBuf> = fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+        .map(|entry| entry.path())
+        .collect();
+    found.sort();
+    found
+}
+
+fn is_port_folder(dir: &Path) -> bool {
+    let name = dir.file_name().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
+    name.contains("cocaine") || name.contains("vodka")
+}
+
+/// This launcher's own profile, which is never a source.
+#[derive(Clone, Copy)]
+struct Own<'a> {
+    base: &'a Path,
+    data: &'a Path,
+}
+
+impl Own<'_> {
+    fn is(&self, layout: &Layout) -> bool {
+        canonical_or_owned(&layout.root) == canonical_or_owned(self.base)
+            || canonical_or_owned(&layout.data_dir) == canonical_or_owned(self.data)
     }
-    candidates.push(PathBuf::from("F:/UserData/vodka-launcher"));
-    if let Some(found) = candidates.iter().find(|p| p.is_dir()) {
-        return Some(found.clone());
+}
+
+/// The profile to offer: the one played last. Going by folder name alone offered a
+/// Cocaine 1 folder without saves although the saves were in VODKA's own profile.
+fn best_layout(roots: &[PathBuf], own: Own) -> Option<Layout> {
+    let layouts: Vec<Layout> = roots.iter().map(|root| resolve_layout(root)).filter(|l| !own.is(l)).collect();
+    let mut best: Option<(SystemTime, &Layout)> = None;
+    for layout in &layouts {
+        if let Some(time) = newest_save(&layout.data_dir)
+            && best.is_none_or(|(newest, _)| time > newest)
+        {
+            best = Some((time, layout));
+        }
     }
-    candidates.into_iter().next()
+    best.map(|(_, layout)| layout)
+        .or_else(|| layouts.iter().find(|layout| layout.config.is_some()))
+        .or_else(|| layouts.first())
+        .cloned()
 }
 
 fn canonical_or_owned(path: &Path) -> PathBuf {
     fs::canonicalize(path).unwrap_or_else(|_| path.to_owned())
 }
 
-/// Resolves the VODKA profile root and its `data` folder from either a profile root
-/// (containing `launcher-config.json` / `data\`) or a direct `data\` folder.
-fn resolve_vodka_layout(input: &Path) -> (PathBuf, PathBuf, Option<Config>) {
-    let cfg_path = input.join("launcher-config.json");
-    let loaded_cfg = fs::read(&cfg_path)
-        .ok()
-        .and_then(|bytes| serde_json::from_slice::<Config>(&bytes).ok());
+#[derive(Clone, Debug)]
+struct Layout {
+    root: PathBuf,
+    data_dir: PathBuf,
+    config: Option<Config>,
+    /// Cocaine 1's extra mods folder (`paths.modsDir`), which `Config` does not have.
+    extra_mods: Option<PathBuf>,
+}
 
-    let data_dir = if let Some(ref cfg) = loaded_cfg {
-        if !cfg.paths.data_dir.as_os_str().is_empty() && cfg.paths.data_dir.is_dir() {
-            cfg.paths.data_dir.clone()
-        } else {
-            input.join("data")
-        }
-    } else if input.join("data").is_dir() {
-        input.join("data")
-    } else if input.join(DEFAULT_TITLE).is_dir() {
-        input.to_owned()
-    } else {
-        input.join("data")
+/// Reads the launcher-config.json of another version. One value this version cannot read
+/// must not hide the rest: with it the old data folder was lost, and with that the saves.
+fn read_config(root: &Path) -> (Option<Config>, Option<PathBuf>) {
+    let Some(json) = fs::read(root.join("launcher-config.json")).ok().and_then(|bytes| {
+        let text = String::from_utf8(bytes).ok()?;
+        serde_json::from_str::<serde_json::Value>(text.trim_start_matches('\u{feff}')).ok()
+    }) else {
+        return (None, None);
     };
+    let extra = json
+        .pointer("/paths/modsDir")
+        .and_then(|dir| dir.as_str())
+        .filter(|dir| !dir.trim().is_empty())
+        .map(|dir| root.join(dir));
+    let config = serde_json::from_value::<Config>(json.clone()).ok().or_else(|| {
+        let mut readable = serde_json::Map::new();
+        for section in ["paths", "launch"] {
+            let mut kept = serde_json::Map::new();
+            for (key, value) in json.get(section).and_then(|s| s.as_object()).into_iter().flatten() {
+                let alone = serde_json::json!({ section: { key.as_str(): value } });
+                if serde_json::from_value::<Config>(alone).is_ok() {
+                    kept.insert(key.clone(), value.clone());
+                }
+            }
+            readable.insert(section.to_owned(), kept.into());
+        }
+        serde_json::from_value(readable.into()).ok()
+    });
+    (config, extra)
+}
 
-    (input.to_owned(), data_dir, loaded_cfg)
+/// Resolves a profile from its root (with `launcher-config.json` or `data\`), or from its
+/// `data`, `7952987A` or `saves` folder. Of several data folders, the one played last.
+fn resolve_layout(input: &Path) -> Layout {
+    let (config, extra_mods) = read_config(input);
+    let named = |dir: &Path, name: &str| dir.file_name().is_some_and(|n| n.eq_ignore_ascii_case(name));
+    let mut data_dirs = Vec::new();
+    if let Some(config) = &config
+        && !config.paths.data_dir.as_os_str().is_empty()
+    {
+        data_dirs.push(input.join(&config.paths.data_dir));
+    }
+    data_dirs.push(input.join("data"));
+    if input.join(DEFAULT_TITLE).is_dir() {
+        data_dirs.push(input.to_owned());
+    }
+    let title = if named(input, "saves") { input.parent() } else { Some(input) };
+    if let Some(title) = title.filter(|dir| named(dir, DEFAULT_TITLE)) {
+        data_dirs.extend(title.parent().map(Path::to_owned));
+    }
+    let mut played: Option<(SystemTime, &PathBuf)> = None;
+    for dir in &data_dirs {
+        if let Some(time) = newest_save(dir)
+            && played.is_none_or(|(newest, _)| time > newest)
+        {
+            played = Some((time, dir));
+        }
+    }
+    let data_dir = played
+        .map(|(_, dir)| dir)
+        .or_else(|| data_dirs.iter().find(|dir| dir.is_dir()))
+        .cloned()
+        .unwrap_or_else(|| input.join("data"));
+    Layout { root: input.to_owned(), data_dir, config, extra_mods }
+}
+
+/// The profile at `source`. If it holds no saves (the program's folder was picked while the
+/// profile is in AppData), the saves are taken from the profile that was played last.
+fn source_layout(source: &Path, roots: &[PathBuf], own: Own) -> Layout {
+    let mut layout = resolve_layout(source);
+    if !own.is(&layout)
+        && newest_save(&layout.data_dir).is_none()
+        && let Some(played) = best_layout(roots, own).filter(|l| newest_save(&l.data_dir).is_some())
+    {
+        layout.data_dir = played.data_dir;
+        layout.config = layout.config.or(played.config);
+    }
+    layout
+}
+
+/// When the last save under `data_dir` was written; `None` without saves.
+fn newest_save(data_dir: &Path) -> Option<SystemTime> {
+    fn newest(dir: &Path) -> Option<SystemTime> {
+        fs::read_dir(dir)
+            .ok()?
+            .flatten()
+            .filter_map(|entry| {
+                let kind = entry.file_type().ok()?;
+                if kind.is_dir() {
+                    newest(&entry.path())
+                } else if kind.is_file() {
+                    entry.metadata().ok()?.modified().ok()
+                } else {
+                    None
+                }
+            })
+            .max()
+    }
+    title_dirs(data_dir)
+        .iter()
+        .filter_map(|title| newest(&data_dir.join(title).join("saves")))
+        .max()
+}
+
+/// Puts a copy of `from` in place of `title\sub`. The save it replaces stays beside it as
+/// `sub-backup-<time>`, which the launcher can restore. Copied over each other, the two would mix:
+/// the game takes the highest version of each save, so a few minutes played here hid the old saves.
+fn replace_folder(from: &Path, title: &Path, sub: &str) -> Result<u64> {
+    let target = title.join(sub);
+    let stage = title.join(format!(".{sub}-import"));
+    if stage.exists() {
+        fs::remove_dir_all(&stage).with_context(|| format!("Clearing {}", stage.display()))?;
+    }
+    let copied = match copy_tree_clean(from, &stage) {
+        Ok(copied) => copied,
+        Err(error) => {
+            let _ = fs::remove_dir_all(&stage);
+            return Err(error);
+        }
+    };
+    let mut backup = None;
+    if target.exists() {
+        let stamp = timestamp_slug();
+        let mut dir = title.join(format!("{sub}-backup-{stamp}"));
+        let mut n = 1u32;
+        while dir.exists() {
+            dir = title.join(format!("{sub}-backup-{stamp}-{n}"));
+            n += 1;
+        }
+        fs::rename(&target, &dir).with_context(|| format!("Backing up {}", target.display()))?;
+        backup = Some(dir);
+    }
+    if let Err(error) = fs::rename(&stage, &target) {
+        if let Some(dir) = backup {
+            fs::rename(&dir, &target).with_context(|| format!("The previous saves are in {}", dir.display()))?;
+        }
+        return Err(error).with_context(|| format!("Installing {}", target.display()));
+    }
+    Ok(copied)
+}
+
+/// More than this is not a mods folder but, say, Downloads.
+const MAX_MOD_FILES: usize = 5000;
+
+/// The mods folders of a profile, in the order Cocaine 1 reads them.
+fn mods_folders(layout: &Layout) -> Vec<PathBuf> {
+    let exe = layout.config.as_ref().map(|c| &c.paths.larp_exe).filter(|exe| !exe.as_os_str().is_empty());
+    let mut dirs: Vec<PathBuf> = layout.extra_mods.iter().cloned().collect();
+    dirs.push(layout.root.join("mods"));
+    dirs.extend(exe.and_then(|exe| layout.root.join(exe).parent().map(|dir| dir.join("mods"))));
+    dirs.push(layout.data_dir.join("titles").join(DEFAULT_TITLE).join("mods"));
+    if layout.root.file_name().is_some_and(|name| name.eq_ignore_ascii_case("mods")) {
+        dirs.push(layout.root.clone());
+    }
+    dirs
+}
+
+/// One file to copy, and where to below `mods\`.
+#[derive(Clone, Debug)]
+struct ModFile {
+    from: PathBuf,
+    to: PathBuf,
+    /// The `.dll` or `.asi` name, for a mod rather than a file that belongs to one.
+    name: Option<String>,
+}
+
+/// Every file of the mods folder `dir`, so that a mod finds its own files again. Empty when
+/// it holds no mod, or is not a folder of mods.
+fn mod_files_of(dir: &Path) -> Vec<ModFile> {
+    let holds_program = ["cocaine.exe", "vodka.exe", "larp.exe", crate::config::GAME_EXE]
+        .iter()
+        .any(|exe| dir.join(exe).exists());
+    if holds_program {
+        return Vec::new();
+    }
+    let mut files = Vec::new();
+    let mut pending = vec![(PathBuf::new(), 0usize)];
+    while let Some((rel, depth)) = pending.pop() {
+        for entry in fs::read_dir(dir.join(&rel)).into_iter().flatten().flatten() {
+            let Ok(kind) = entry.file_type() else { continue };
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let to = rel.join(entry.file_name());
+            if kind.is_dir() {
+                if depth < 16 && !(depth == 0 && name.eq_ignore_ascii_case(larp_modman::REMOVED_DIR)) {
+                    pending.push((to, depth + 1));
+                }
+                continue;
+            }
+            if !kind.is_file() || (depth == 0 && name.eq_ignore_ascii_case(larp_modman::OFF_MARKER)) {
+                continue;
+            }
+            // Cocaine 1 turns a mod off by its name (`Name.dll.off`), this version by its folder.
+            let parked = name
+                .rsplit_once('.')
+                .filter(|(base, end)| {
+                    ["off", "disabled"].iter().any(|off| end.eq_ignore_ascii_case(off))
+                        && larp_modman::mod_kind(Path::new(base)).is_some()
+                })
+                .map(|(base, _)| base.to_owned());
+            let is_mod = larp_modman::mod_kind(Path::new(&name)).is_some();
+            files.push(match parked {
+                Some(base) => ModFile {
+                    from: entry.path(),
+                    to: Path::new(larp_modman::DISABLED_DIR).join(&rel).join(&base),
+                    name: Some(base),
+                },
+                None => ModFile { from: entry.path(), to, name: is_mod.then_some(name) },
+            });
+            if files.len() > MAX_MOD_FILES {
+                return Vec::new();
+            }
+        }
+    }
+    if files.iter().all(|file| file.name.is_none()) {
+        return Vec::new();
+    }
+    files.sort_by(|a, b| a.to.cmp(&b.to));
+    files
+}
+
+/// The mods of `layout`; when it has none, those of the first other profile that has some.
+/// With them, the folders they are in.
+fn find_mods(layout: &Layout, roots: &[PathBuf], own: Own, target: Option<&Path>) -> (Vec<PathBuf>, Vec<ModFile>) {
+    let others = roots.iter().map(|root| resolve_layout(root)).filter(|other| !own.is(other));
+    for source in std::iter::once(layout.clone()).chain(others) {
+        let mut seen: std::collections::HashSet<PathBuf> = target.map(canonical_or_owned).into_iter().collect();
+        let (mut dirs, mut files) = (Vec::new(), Vec::new());
+        for dir in mods_folders(&source) {
+            if dir.is_dir() && seen.insert(canonical_or_owned(&dir)) {
+                let found = mod_files_of(&dir);
+                if !found.is_empty() {
+                    dirs.push(dir);
+                    files.extend(found);
+                }
+            }
+        }
+        if !files.is_empty() {
+            return (dirs, files);
+        }
+    }
+    (Vec::new(), Vec::new())
+}
+
+fn mod_names(files: &[ModFile]) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for name in files.iter().filter_map(|file| file.name.as_ref()) {
+        if !names.iter().any(|known| known.eq_ignore_ascii_case(name)) {
+            names.push(name.clone());
+        }
+    }
+    names
+}
+
+/// The mods folder beside this version's cocaine.exe.
+fn own_mods_dir(config: &Config) -> Result<PathBuf> {
+    Ok(crate::process::runtime_dir(&config.paths.larp_exe)?.join("mods"))
+}
+
+fn same_content(a: &Path, b: &Path) -> bool {
+    let size = |path: &Path| fs::metadata(path).map(|meta| meta.len()).ok();
+    size(a) == size(b) && matches!((fs::read(a), fs::read(b)), (Ok(a), Ok(b)) if a == b)
+}
+
+#[derive(Debug, Default)]
+struct ModsCopied {
+    files: u64,
+    mods: Vec<String>,
+    /// Installed here already, the same file.
+    present: Vec<String>,
+    /// Installed here already in another version, which stays.
+    kept: Vec<String>,
+}
+
+/// Copies `files` into `target`. Nothing there is ever overwritten.
+fn copy_mods(files: &[ModFile], target: &Path) -> Result<ModsCopied> {
+    for dir in [target.to_owned(), canonical_or_owned(target.parent().unwrap_or(target))] {
+        ensure!(
+            larp_modman::game_folder_of(&dir).is_none(),
+            "cocaine.exe is inside the game folder, where Cocaine never writes"
+        );
+    }
+    fs::create_dir_all(target).with_context(|| format!("Creating {}", target.display()))?;
+    let installed = larp_modman::list(target).with_context(|| format!("Reading {}", target.display()))?;
+    let mut done = ModsCopied::default();
+    let mut taken = std::collections::HashSet::new();
+    for file in files {
+        if let Some(name) = &file.name {
+            // Of two mods with one name, Cocaine 1 loads the first.
+            if !taken.insert(name.to_ascii_lowercase()) {
+                continue;
+            }
+            if let Some(here) = installed.iter().find(|entry| entry.name.eq_ignore_ascii_case(name)) {
+                let list = if same_content(&file.from, &here.path) { &mut done.present } else { &mut done.kept };
+                list.push(name.clone());
+                continue;
+            }
+        }
+        let to = target.join(&file.to);
+        if to.exists() {
+            continue;
+        }
+        if let Some(parent) = to.parent() {
+            fs::create_dir_all(parent).with_context(|| format!("Creating {}", parent.display()))?;
+        }
+        let mut part = to.clone().into_os_string();
+        part.push(".part");
+        let part = PathBuf::from(part);
+        if let Err(error) = fs::copy(&file.from, &part).and_then(|_| fs::rename(&part, &to)) {
+            let _ = fs::remove_file(&part);
+            return Err(error).with_context(|| format!("Copying {}", file.from.display()));
+        }
+        done.files += 1;
+        done.mods.extend(file.name.clone());
+    }
+    Ok(done)
 }
 
 fn title_dirs(data_dir: &Path) -> Vec<String> {
@@ -105,7 +465,7 @@ fn title_dirs(data_dir: &Path) -> Vec<String> {
         for entry in entries.flatten() {
             if entry.file_type().is_ok_and(|ft| ft.is_dir()) {
                 let name = entry.file_name().to_string_lossy().into_owned();
-                if !name.starts_with("backup-") && !name.starts_with("saves-backup-") {
+                if !name.starts_with("backup-") && !name.starts_with("saves-backup-") && name != "titles" {
                     names.push(name);
                 }
             }
@@ -195,13 +555,19 @@ fn summarize_launch_options(cfg: &Config) -> String {
 /// Inspects a VODKA profile folder (read-only) and returns a preview of everything available to import.
 pub fn inspect_vodka_profile(
     cocaine_base: &Path,
-    cocaine_data_dir: &Path,
+    config: &Config,
     custom_dir: Option<&Path>,
 ) -> VodkaProfilePreview {
+    inspect(cocaine_base, config, custom_dir, &profile_roots())
+}
+
+fn inspect(cocaine_base: &Path, config: &Config, custom_dir: Option<&Path>, roots: &[PathBuf]) -> VodkaProfilePreview {
     let auto_detected = custom_dir.is_none();
+    let own_data = own_data_dir(cocaine_base, config);
+    let own = Own { base: cocaine_base, data: &own_data };
     let candidate = custom_dir
         .map(Path::to_owned)
-        .or_else(default_vodka_dir)
+        .or_else(|| best_layout(roots, own).map(|layout| layout.root))
         .unwrap_or_default();
 
     if candidate.as_os_str().is_empty() || !candidate.is_dir() {
@@ -214,6 +580,8 @@ pub fn inspect_vodka_profile(
             save_slots: 0,
             save_files: 0,
             save_bytes: 0,
+            mod_names: Vec::new(),
+            mod_dirs: Vec::new(),
             has_settings_ini: false,
             has_bindings_ini: false,
             bindings_path: None,
@@ -224,12 +592,25 @@ pub fn inspect_vodka_profile(
         };
     }
 
-    let (source_dir, data_dir, vodka_cfg) = resolve_vodka_layout(&candidate);
-    let teq_base_c = canonical_or_owned(cocaine_base);
-    let teq_data_c = canonical_or_owned(cocaine_data_dir);
-    let src_c = canonical_or_owned(&source_dir);
-    let data_c = canonical_or_owned(&data_dir);
-    let same_as_current = src_c == teq_base_c || data_c == teq_data_c;
+    let layout = source_layout(&candidate, roots, own);
+    let same_as_current = own.is(&layout);
+    let (_, mods) = if same_as_current {
+        Default::default()
+    } else {
+        find_mods(&layout, roots, own, own_mods_dir(config).ok().as_deref())
+    };
+    let mod_dirs = {
+        let mut dirs: Vec<String> = Vec::new();
+        for dir in mods.iter().filter(|m| m.name.is_some()).filter_map(|m| m.from.parent()) {
+            let dir = dir.to_string_lossy().into_owned();
+            if !dirs.contains(&dir) {
+                dirs.push(dir);
+            }
+        }
+        dirs
+    };
+    let Layout { root: source_dir, data_dir, config: vodka_cfg, .. } = layout;
+    let has_saves = newest_save(&data_dir).is_some();
 
     let mut save_slots = 0usize;
     let mut save_files = 0usize;
@@ -240,7 +621,7 @@ pub fn inspect_vodka_profile(
         let tdir = data_dir.join(&title);
         for sub in ["saves", "storage"] {
             let sub_path = tdir.join(sub);
-            if sub_path.is_dir() {
+            if has_saves && sub_path.is_dir() {
                 let (s, f, b) = count_tree_stats(&sub_path);
                 save_slots += s;
                 save_files += f;
@@ -269,7 +650,7 @@ pub fn inspect_vodka_profile(
         .unwrap_or_default();
 
     let found = !same_as_current
-        && (save_files > 0 || has_settings_ini || has_bindings_ini || has_launcher_config);
+        && (save_files > 0 || !mods.is_empty() || has_settings_ini || has_bindings_ini || has_launcher_config);
 
     VodkaProfilePreview {
         found,
@@ -280,6 +661,8 @@ pub fn inspect_vodka_profile(
         save_slots,
         save_files,
         save_bytes,
+        mod_names: mod_names(&mods),
+        mod_dirs,
         has_settings_ini,
         has_bindings_ini,
         bindings_path,
@@ -340,6 +723,14 @@ fn timestamp_slug() -> String {
     format!("{y:04}{m:02}{d:02}-{hh:02}{mm:02}{ss:02}")
 }
 
+fn own_data_dir(base: &Path, config: &Config) -> PathBuf {
+    if config.paths.data_dir.as_os_str().is_empty() {
+        base.join("data")
+    } else {
+        config.paths.data_dir.clone()
+    }
+}
+
 fn backup_cocaine_profile(cocaine_base: &Path, current_config: &Config) -> Result<PathBuf> {
     let stamp = timestamp_slug();
     let mut backup_dir = cocaine_base.join(format!("backup-before-import-{stamp}"));
@@ -365,11 +756,7 @@ fn backup_cocaine_profile(cocaine_base: &Path, current_config: &Config) -> Resul
         fs::copy(&existing_bindings, backup_dir.join("bindings.ini"))?;
     }
 
-    let teq_data = if current_config.paths.data_dir.as_os_str().is_empty() {
-        cocaine_base.join("data")
-    } else {
-        current_config.paths.data_dir.clone()
-    };
+    let teq_data = own_data_dir(cocaine_base, current_config);
     if teq_data.is_dir() {
         for title in title_dirs(&teq_data) {
             let src_title = teq_data.join(&title);
@@ -401,12 +788,22 @@ fn backup_cocaine_profile(cocaine_base: &Path, current_config: &Config) -> Resul
 ///   isolated `dataDir`, `shaderReplace`, or launcher `theme`.
 pub fn import_from_vodka(
     cocaine_base: &Path,
-    mut current_config: Config,
+    current_config: Config,
     source_dir: &Path,
     options: &VodkaImportOptions,
 ) -> Result<VodkaImportReport> {
+    import(cocaine_base, current_config, source_dir, options, &profile_roots())
+}
+
+fn import(
+    cocaine_base: &Path,
+    mut current_config: Config,
+    source_dir: &Path,
+    options: &VodkaImportOptions,
+    roots: &[PathBuf],
+) -> Result<VodkaImportReport> {
     ensure!(
-        options.saves || options.settings || options.bindings || options.launcher_options,
+        options.saves || options.mods || options.settings || options.bindings || options.launcher_options,
         "Select at least one item to import from Cocaine 1"
     );
     ensure!(
@@ -415,27 +812,24 @@ pub fn import_from_vodka(
         source_dir.display()
     );
 
-    let teq_data_dir = if current_config.paths.data_dir.as_os_str().is_empty() {
-        cocaine_base.join("data")
+    let teq_data_dir = own_data_dir(cocaine_base, &current_config);
+    let own = Own { base: cocaine_base, data: &teq_data_dir };
+    let layout = source_layout(source_dir, roots, own);
+    ensure!(!own.is(&layout), "The selected folder is already Cocaine's own profile folder");
+    let mods = if options.mods {
+        let target = own_mods_dir(&current_config)?;
+        let (_, files) = find_mods(&layout, roots, own, Some(&target));
+        Some((target, files))
     } else {
-        current_config.paths.data_dir.clone()
+        None
     };
-
-    let (resolved_root, vodka_data_dir, vodka_cfg) = resolve_vodka_layout(source_dir);
-    let teq_base_c = canonical_or_owned(cocaine_base);
-    let teq_data_c = canonical_or_owned(&teq_data_dir);
-    let src_root_c = canonical_or_owned(&resolved_root);
-    let src_data_c = canonical_or_owned(&vodka_data_dir);
-
-    ensure!(
-        src_root_c != teq_base_c && src_data_c != teq_data_c,
-        "The selected folder is already Cocaine's own profile folder"
-    );
+    let Layout { root: resolved_root, data_dir: vodka_data_dir, config: vodka_cfg, .. } = layout;
 
     let backup_path = backup_cocaine_profile(cocaine_base, &current_config)?;
 
     let mut files_copied = 0u64;
     let mut imported_sections = Vec::new();
+    let mut notes = Vec::new();
     let titles = title_dirs(&vodka_data_dir);
 
     // 1. Game saves (`saves/` + `storage/` under each TitleID)
@@ -444,16 +838,46 @@ pub fn import_from_vodka(
         for title in &titles {
             let src_title = vodka_data_dir.join(title);
             let dst_title = teq_data_dir.join(title);
+            // Without a save there is nothing to put in place of the ones here.
+            if count_tree_stats(&src_title.join("saves")).1 == 0 {
+                continue;
+            }
+            fs::create_dir_all(&dst_title).with_context(|| format!("Creating {}", dst_title.display()))?;
             for sub in ["saves", "storage"] {
                 let src_sub = src_title.join(sub);
                 if src_sub.is_dir() {
-                    save_copied += copy_tree_clean(&src_sub, &dst_title.join(sub))?;
+                    save_copied += replace_folder(&src_sub, &dst_title, sub)?;
                 }
             }
         }
         if save_copied > 0 {
             files_copied += save_copied;
             imported_sections.push(format!("Game saves ({save_copied} files)"));
+        } else {
+            notes.push(format!("No game saves found in {}", vodka_data_dir.display()));
+        }
+    }
+
+    // Mods, beside this version's cocaine.exe. A failure here must not hide that the saves are in place.
+    if let Some((target, files)) = mods {
+        match copy_mods(&files, &target) {
+            _ if files.is_empty() => notes.push(format!("No mods found in {}", resolved_root.display())),
+            Ok(done) => {
+                files_copied += done.files;
+                if !done.mods.is_empty() {
+                    imported_sections.push(format!("Mods ({})", done.mods.join(", ")));
+                }
+                if !done.present.is_empty() {
+                    notes.push(format!("Already installed: {}", done.present.join(", ")));
+                    if done.mods.is_empty() {
+                        imported_sections.push("Mods".to_owned());
+                    }
+                }
+                if !done.kept.is_empty() {
+                    notes.push(format!("Another version is installed here and was kept: {}", done.kept.join(", ")));
+                }
+            }
+            Err(error) => notes.push(format!("Mods could not be copied: {error:#}")),
         }
     }
 
@@ -515,7 +939,10 @@ pub fn import_from_vodka(
 
         // Merge launch options with TEQUILA's safety invariants
         let mut launch = vcfg.launch;
-        launch.subrender_workers = launch.subrender_workers.clamp(5, 8);
+        // 0 is Auto, in Cocaine 1 too.
+        if launch.subrender_workers != 0 {
+            launch.subrender_workers = launch.subrender_workers.clamp(5, 8);
+        }
         if launch.rt != "hardware" {
             launch.rt = "hardware".into();
         }
@@ -528,15 +955,18 @@ pub fn import_from_vodka(
     }
 
     if imported_sections.is_empty() {
-        bail!("None of the selected items were found in {}", source_dir.display());
+        bail!("None of the selected items were found in {}. {}", source_dir.display(), notes.join(". "));
     }
 
+    // A value only the old version knows must not fail the import after the saves are in place.
+    current_config.repair_values();
     current_config.save(cocaine_base)?;
 
     Ok(VodkaImportReport {
         files_copied,
         backup_path,
         imported_sections,
+        notes,
         config: current_config,
     })
 }
@@ -624,7 +1054,7 @@ mod tests {
         teq_cfg.save(&teq_base).unwrap();
 
         // 1. Inspect (read-only)
-        let preview = inspect_vodka_profile(&teq_base, &teq_data, Some(&vodka_root));
+        let preview = inspect_vodka_profile(&teq_base, &teq_cfg, Some(&vodka_root));
         assert!(preview.found);
         assert!(!preview.same_as_current);
         assert_eq!(preview.save_slots, 1);
@@ -641,6 +1071,7 @@ mod tests {
             &vodka_root,
             &VodkaImportOptions {
                 saves: true,
+                mods: false,
                 settings: true,
                 bindings: true,
                 launcher_options: true,
@@ -729,6 +1160,7 @@ mod tests {
             &teq_base,
             &VodkaImportOptions {
                 saves: true,
+                mods: false,
                 settings: false,
                 bindings: false,
                 launcher_options: false,
@@ -760,6 +1192,7 @@ mod tests {
             &vodka_root,
             &VodkaImportOptions {
                 saves: false,
+                mods: false,
                 settings: true,
                 bindings: false,
                 launcher_options: false,
@@ -770,5 +1203,119 @@ mod tests {
         assert_eq!(report.files_copied, 1);
         assert!(teq_data.join(DEFAULT_TITLE).join("settings.ini").is_file());
         assert!(!teq_data.join(DEFAULT_TITLE).join("saves").join("s1.bin").exists());
+    }
+
+    fn put(path: &Path, bytes: &[u8]) {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, bytes).unwrap();
+    }
+
+    const SLOT: &str = "7952987A/saves/0009000000000001/t/SARC0001~x";
+    const ALL: VodkaImportOptions =
+        VodkaImportOptions { saves: true, mods: true, settings: true, bindings: true, launcher_options: true };
+
+    /// This version's own folder, with cocaine.exe.
+    fn own_profile(root: &Path) -> (PathBuf, Config) {
+        let base = root.join("Cocaine-2");
+        put(&base.join("cocaine.exe"), b"exe");
+        let mut config = Config::initial(&base);
+        config.paths.larp_exe = base.join("cocaine.exe");
+        config.paths.data_dir = base.join("data");
+        (base, config)
+    }
+
+    #[test]
+    fn a_cocaine_1_folder_brings_its_saves_and_mods() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (base, config) = own_profile(tmp.path());
+        // A few minutes played here have more versions of the save than the old one.
+        put(&base.join("data").join(SLOT).join("v9/0"), b"new game");
+        put(&base.join("data/7952987A/storage/new.bin"), b"new");
+
+        let old = tmp.path().join("Cocaine");
+        let elsewhere = tmp.path().join("OldData");
+        put(&elsewhere.join(SLOT).join("v3/0"), b"long game");
+        put(&elsewhere.join("7952987A/storage/old.bin"), b"old");
+        put(&old.join("mods/worldsmit/worldsmit.dll"), b"MZ worldsmit");
+        put(&old.join("mods/worldsmit/worldsmit.ini"), b"key=F7");
+        put(&old.join("mods/Off.asi.off"), b"MZ off");
+        put(&tmp.path().join("extra/Extra.dll"), b"MZ extra");
+        // As Cocaine 1.1.0 writes it, with a value this version cannot read.
+        let json = serde_json::json!({
+            "paths": { "dataDir": elsewhere, "modsDir": tmp.path().join("extra"), "larpExe": old.join("cocaine.exe") },
+            "launch": { "subrenderWorkers": 0, "console": "series-s", "dlssPreset": ["not", "text"], "dsInput": "auto" },
+            "activeProfile": "Default", "language": "de", "prewarmLevel": "essential", "library": []
+        });
+        put(&old.join("launcher-config.json"), format!("\u{feff}{json}").as_bytes());
+
+        let preview = inspect(&base, &config, Some(&old), &[]);
+        assert!(preview.found && preview.has_launcher_config);
+        assert_eq!((preview.save_slots, preview.save_files), (1, 2));
+        assert_eq!(preview.mod_names, ["Extra.dll", "Off.asi", "worldsmit.dll"]);
+
+        let report = import(&base, config.clone(), &old, &ALL, &[]).unwrap();
+        let slot = base.join("data").join(SLOT);
+        assert_eq!(fs::read(slot.join("v3/0")).unwrap(), b"long game");
+        assert!(!slot.join("v9").exists(), "a newer version here would hide the old save");
+        assert!(!base.join("data/7952987A/storage/new.bin").exists());
+        let mods = base.join("mods");
+        assert_eq!(fs::read(mods.join("worldsmit/worldsmit.dll")).unwrap(), b"MZ worldsmit");
+        assert!(mods.join("worldsmit/worldsmit.ini").is_file() && mods.join("Extra.dll").is_file());
+        let listed: Vec<_> = larp_modman::list(&mods).unwrap().into_iter().map(|m| (m.name, m.enabled)).collect();
+        assert_eq!(
+            listed,
+            [("Extra.dll".into(), true), ("worldsmit.dll".into(), true), ("Off.asi".to_owned(), false)]
+        );
+        assert_eq!(report.config.launch.subrender_workers, 0);
+
+        // What was replaced can be restored in the launcher, and the source is as it was.
+        let backups = crate::saves::list_save_backups(&base.join("data")).unwrap();
+        assert_eq!(backups.len(), 1);
+        crate::saves::restore_save_backup(&base.join("data"), &backups[0].name).unwrap();
+        assert_eq!(fs::read(slot.join("v9/0")).unwrap(), b"new game");
+        assert!(elsewhere.join(SLOT).join("v3/0").is_file() && old.join("mods/Off.asi.off").is_file());
+
+        // Again: nothing installed is overwritten.
+        fs::write(mods.join("Extra.dll"), b"MZ newer").unwrap();
+        let report = import(&base, config, &old, &ALL, &[]).unwrap();
+        assert_eq!(fs::read(mods.join("Extra.dll")).unwrap(), b"MZ newer");
+        assert!(report.notes.iter().any(|note| note.contains("was kept: Extra.dll")), "{:?}", report.notes);
+        assert!(report.notes.iter().any(|note| note.contains("Already installed") && note.contains("worldsmit.dll")));
+    }
+
+    #[test]
+    fn the_profile_with_the_saves_is_offered_not_the_one_with_the_name() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (base, config) = own_profile(tmp.path());
+        let named = tmp.path().join("Cocaine");
+        put(&named.join("launcher-config.json"), b"{}");
+        put(&named.join("mods/worldsmit.dll"), b"MZ");
+        let vodka = tmp.path().join("app.skuza.vodka");
+        put(&vodka.join("data").join(SLOT).join("v3/0"), b"long game");
+        let roots = [named.clone(), vodka.clone(), base.clone()];
+
+        let preview = inspect(&base, &config, None, &roots);
+        assert_eq!((preview.source_dir, preview.save_files), (vodka, 1));
+        assert_eq!(preview.mod_names, ["worldsmit.dll"]);
+
+        // Picked by hand, the folder without saves still brings those of the other profile.
+        let report = import(&base, config, &named, &ALL, &roots).unwrap();
+        assert!(base.join("data").join(SLOT).join("v3/0").is_file());
+        assert!(base.join("mods/worldsmit.dll").is_file(), "{:?}", report.notes);
+    }
+
+    #[test]
+    fn without_saves_there_the_ones_here_stay() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (base, config) = own_profile(tmp.path());
+        put(&base.join("data").join(SLOT).join("v9/0"), b"new game");
+        let old = tmp.path().join("Cocaine");
+        fs::create_dir_all(old.join("data/7952987A/saves")).unwrap();
+        put(&old.join("data/7952987A/storage/x"), b"x");
+        put(&old.join("data/7952987A/settings.ini"), b"[picture]\n");
+        let report = import(&base, config, &old, &ALL, &[]).unwrap();
+        assert!(base.join("data").join(SLOT).join("v9/0").is_file());
+        assert!(!base.join("data/7952987A/storage/x").exists());
+        assert_eq!(report.notes.len(), 2, "{:?}", report.notes);
     }
 }

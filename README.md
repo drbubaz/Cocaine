@@ -4,7 +4,7 @@
 
 **GTA VI auf dem PC spielen, abgestimmt auf RTX-Laptops mit 8 GB VRAM**
 
-![Version](https://img.shields.io/badge/Version-2.0.0-b794ff?style=flat-square)
+![Version](https://img.shields.io/badge/Version-2.0.1-b794ff?style=flat-square)
 ![Plattform](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-5b3fa0?style=flat-square)
 ![Grafik](https://img.shields.io/badge/NVIDIA-RTX-5eead4?style=flat-square)
 ![Lizenz](https://img.shields.io/badge/Lizenz-GPL--3.0-33235c?style=flat-square)
@@ -54,7 +54,7 @@ Cocaine besteht aus einem Launcher und einer Kompatibilitätsschicht. Sie führt
 ## Installation
 
 > [!NOTE]
-> Version 2.0.0 ist noch in Erprobung. Eine fertige Download-Version gibt es hier noch nicht, bis dahin gilt [Selbst bauen](#selbst-bauen).
+> Version 2.0.1 ist noch in Erprobung. Eine fertige Download-Version gibt es hier noch nicht, bis dahin gilt [Selbst bauen](#selbst-bauen).
 
 1. Entpacke den Ordner `Cocaine-2` an einen eigenen Ort, zum Beispiel auf den Desktop. Nicht in den Spielordner und nicht in ein älteres Cocaine.
 2. Starte `cocaine-launcher.exe`. Die Datei ist nicht signiert, Windows SmartScreen kann deshalb warnen.
